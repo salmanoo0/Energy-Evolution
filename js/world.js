@@ -108,17 +108,23 @@ const treeRange = (a, b) => big() ? near2(a, b, 't') : typeof trees === 'undefin
 const SPAN = 60; // pylons every 300 m
 function lineY(x, air) { const g0 = ground(x); if (!air || waterAt(x) === 0) return g0 + (inWater(x, g0 - .2) ? .05 : .55); const X = x + OX, a = Math.floor(X / SPAN) * SPAN - OX, u = (x - a) / SPAN, top = q => Math.min(ground(q), waterAt(q) === null ? 1e9 : waterAt(q)) - 7.4; return Math.min(g0 - 2.2, lerp(top(a), top(a + SPAN), u) + 2.8 * 4 * u * (1 - u)); }
 function farRoute(p, q, air) { const o = [p], n = Math.min(500, Math.ceil(Math.abs(q[0] - p[0]) / 12)); for (let i = 1; i < n; i++) { const x = lerp(p[0], q[0], i / n); o.push([x, lineY(x, air)]); } o.push(q); return o; }
-const isFar = (k, dx, pyl) => big() && (k === 'data' || k === 'elec') && Math.abs(dx) > (pyl ? 70 : 600) ? pyl ? 'air' : 'bury' : null;
+const isFar = (k, dx, pyl) => big() && (k === 'water' || k === 'gas') && Math.abs(dx) > 200 ? 'bury' : big() && (k === 'data' || k === 'elec') && Math.abs(dx) > (pyl ? 70 : 600) ? pyl ? 'air' : 'bury' : null;
 
 /* ---------- lorries and ships ---------- */
 const TRIPS = [];
-function dispatch(c) {
+function dispatch(c) { if (c.t === 'station') return sendTrain(c);
   const t = WL.cities.find(q => q.i === c.p.to) || WL.cities.reduce((b, q) => { const d = x => c.x < x.a ? x.a - c.x : c.x > x.b ? c.x - x.b : 0; return !b || d(q) < d(b) ? q : b; }, null); if (!t) return false;
   const x0 = c.x + 3.5, x1 = x0 < t.a ? t.a + 30 : x0 > t.b ? t.b - 30 : x0 + 40, wet = seaLen(x0, x1), dry_ = Math.abs(x1 - x0) - wet; TRIPS.push({ x0, x1, t: 0, T: 3 + dry_ / 1800 + wet / 900, i: t.i, items: c.s.st.splice(0, 4) }); c.s.sent = (c.s.sent || 0) + 1; c.s.dest = t.name; c.s.eta = 3 + dry_ / 1800 + wet / 900; return true;
 }
+// Railways: a yard needs its own track to each city, on dry land. One train carries what six lorries do, almost three times as fast
+const railTo = c => WL.cities.find(q => q.i === c.p.to) || WL.cities.reduce((b, q) => !b || Math.abs(q.a - c.x) < Math.abs(b.a - c.x) ? q : b, null);
+const railX = (c, t) => { const x0 = c.x + 6; return x0 < t.a ? t.a - 6 : x0 > t.b ? t.b + 6 : t.b + 6; };
+const trackCost = (c, t) => Math.round(Math.abs(railX(c, t) - c.x) * CELL / 1000 * 9e5 * (S.mode === 'campaign' && G && G.biz ? Math.max(.02, eraF()) : 1));
+function layTrack(c) { const t = railTo(c); if (!t) return 'There is no city to reach.'; if (seaLen(c.x, railX(c, t)) > 0) return 'Trains cannot cross the sea.'; c.s.trk = c.s.trk || []; if (c.s.trk.includes(t.i)) return ''; const v = trackCost(c, t); if (S.mode === 'campaign') { if (!afford(v)) return 'That track costs ' + usd(v) + '.'; spend(v); if (G.biz) G.biz.d.Building = (G.biz.d.Building || 0) - v; } c.s.trk.push(t.i); return ''; }
+function sendTrain(c) { const t = railTo(c); if (!t || !(c.s.trk || []).includes(t.i)) return false; const x0 = c.x + 6, x1 = railX(c, t), T = 3 + Math.abs(x1 - x0) / 5200; TRIPS.push({ x0, x1, t: 0, T, i: t.i, rail: 1, items: c.s.st.splice(0, 24) }); c.s.sent = (c.s.sent || 0) + 1; c.s.dest = t.name; c.s.eta = T; return true; }
 const tripX = t => { const u = t.t / t.T; return lerp(t.x0, t.x1, u < .5 ? 4 * u ** 3 : 1 - (2 - 2 * u) ** 3 / 2); };
 function deliver(i, k) {
-  const c = S.comps.find(q => q.s.tn === i), t = WL.cities.find(q => q.i === i); if (!c || !t) return; const gs = c.s.gs = c.s.gs || {}, u = t.use[k] || 0, want_ = u > 0 && (gs[k] || 0) < u * 3; gs[k] = Math.min((gs[k] || 0) + 1, 400); if (S.mode !== 'campaign' || !G) return; if (onSell) onSell(c, k); if (want_) pay('City deliveries', ITEMS[k].$ * 1.5);
+  const c = S.comps.find(q => q.s.tn === i), t = WL.cities.find(q => q.i === i); if (!c || !t) return; const gs = c.s.gs = c.s.gs || {}, u = t.use[k] || 0, want_ = u > 0 && (gs[k] || 0) < u * 3; gs[k] = Math.min((gs[k] || 0) + 1, 400); if (S.mode !== 'campaign' || !G) return; if (onSell) onSell(c, k); if (want_) pay('City deliveries', ITEMS[k].$ * 1.5 * (typeof gf === 'function' ? gf() : 1));
 }
 
 /* ---------- city life ---------- */
@@ -130,7 +136,7 @@ function worldTick(dt) {
     const have = { power: !!c.s.ok, water: !!c.s.wet, net: !!(c.s.net && c.s.net.terms > 0), mobile: cells.some(q => q.x > t.a - 400 && q.x < t.b + 400) };
     for (const q of t.d) { q.reach = q.cum < sh; q.on = q.reach && c.s.on; if (!q.reach) { q.ok = 0; continue; } on++; const U_ = SITE[q.k].use; for (const k in U_) use[k] = (use[k] || 0) + U_[k]; }
     t.use = use; t.on = on; if (c.s.on) for (const k in use) if (gs[k]) gs[k] = Math.max(0, gs[k] - use[k] * d);
-    for (const q of t.d) { const s = SITE[q.k]; if (!q.reach || !s.needs) continue; tot++; q.miss = s.needs.filter(n => n in NEEDN ? !have[n] : !(gs[n] > 0)); q.ok = have.power ? 1 - q.miss.length / s.needs.length : 0; got += q.ok; if (q.k === 'uni' && q.ok > .6) unis++; if (S.mode === 'campaign' && G && G.co.p && q.ok) pay('City services', s.pay * q.ok * [1, 1, 2, 5, 15, 45, 150, 300][ageOf()] * d); }
+    for (const q of t.d) { const s = SITE[q.k]; if (!q.reach || !s.needs) continue; tot++; q.miss = s.needs.filter(n => n in NEEDN ? !have[n] : !(gs[n] > 0)); q.ok = have.power ? 1 - q.miss.length / s.needs.length : 0; got += q.ok; if (q.k === 'uni' && q.ok > .6) unis++; if (S.mode === 'campaign' && G && G.co.p && q.ok) pay('City services', s.pay * q.ok * [1, 1, 2, 5, 15, 45, 150, 300][ageOf()] * (G.biz ? .35 * Math.min(1, TWN(t.i).sp * 2) : 1) * d); }
     c.s.serve = tot ? got / tot : 0;
   }
   WL.unis = unis; if (S.mode === 'campaign' && G && S.links.some(l => l.nohv) && ageOf() >= 5) S.dirty = true;

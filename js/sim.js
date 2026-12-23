@@ -349,7 +349,7 @@ function step(dt) {
 }
 
 /* ---------- save format ---------- */
-const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs'];
+const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs', 'site', 'wr', 'xw', 'trk'];
 const keepS = c => { const o = {}; let n = 0; for (const k of KEEP) if (c.s[k] !== undefined && c.s[k] !== false) { o[k] = typeof c.s[k] === 'number' ? +c.s[k].toPrecision(6) : c.s[k]; n++; } return n ? o : 0; };
 const pack = share => ({ v: 2, r: 1, k: share || !S.marks || !S.marks.length ? undefined : S.marks, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
 function unpack(o, keep) {

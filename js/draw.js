@@ -241,7 +241,7 @@ function base(c) { // steel legs for raised parts, a chamber for buried ones
   if (b > gy + .6 && !inWater(m, b - .3)) { rr(c.x - .6, c.y - .6, d.w + 1.2, d.h + .8, .4); g.fillStyle = '#231d1a'; g.fill(); g.strokeStyle = '#8b8378'; g.lineWidth = .16; g.stroke(); g.fillStyle = '#6f685d'; g.fillRect(c.x - .6, b, d.w + 1.2, .22); return; }
   if (b < gy - .2 && !HANG.has(c.t)) { const k = c.t === 'wheel' ? '#5f3d22' : '#5b6670', L = c.x + .3, R = c.x + d.w - .3; if (c.t === 'wheel') { ln([[m - .9, ground(m - .9)], [m, c.y + 2.5], [m + .9, ground(m + .9)]], k, .2); return; } if (c.t === 'wturb' || c.t === 'tidal') { cyl(m - .32, b, .64, gy - b + .2, '#d0a01e', true); return; } const n = Math.max(1, Math.round((gy - b) / Math.max(1.6, (R - L) * .7))); box(c.x, b, d.w, .2, k, .02); for (const x of [L, R]) g.fillRect(0, 0, 0, 0), ln([[x, b], [x, ground(x)]], k, .16); for (let i = 0; i < n; i++) { const y0 = lerp(b, gy, i / n), y1 = lerp(b, gy, (i + 1) / n); ln([[L, y0], [R, y1]], k, .07); ln([[R, y0], [L, y1]], k, .07); } }
 }
-function drawComp(c) { const d = PARTS[c.t]; g.save(); g.translate(c.x, c.y); flipT = !!c.f; if (c.f) { g.translate(d.w, 0); g.scale(-1, 1); } g.lineCap = 'butt'; g.lineJoin = 'round'; D[c.t](c); if (c.s.broken) { g.fillStyle = 'rgba(12,8,6,.6)'; rr(0, 0, d.w, d.h, .2); g.fill(); ln([[d.w * .3, d.h * .3], [d.w * .7, d.h * .7]], '#ff5b3a', .16); ln([[d.w * .7, d.h * .3], [d.w * .3, d.h * .7]], '#ff5b3a', .16); } g.restore(); flipT = false; }
+function drawComp(c) { const d = PARTS[c.t]; g.save(); g.translate(c.x, c.y); flipT = !!c.f; if (c.f) { g.translate(d.w, 0); g.scale(-1, 1); } g.lineCap = 'butt'; g.lineJoin = 'round'; c.s.site ? siteArt(c) : D[c.t](c); if (c.s.broken && !c.s.site) { g.fillStyle = 'rgba(12,8,6,.6)'; rr(0, 0, d.w, d.h, .2); g.fill(); ln([[d.w * .3, d.h * .3], [d.w * .7, d.h * .7]], '#ff5b3a', .16); ln([[d.w * .7, d.h * .3], [d.w * .3, d.h * .7]], '#ff5b3a', .16); } g.restore(); flipT = false; }
 function icon(t, cv2, S2) { // palette picture, drawn by the same code as the real thing
   const d = PARTS[t], old = g, q = cv2.getContext('2d'), extra = { pad: 7, hq: 4, fusion: 1, boiler: 2.4, hboiler: 5, works: 2.4, diesel: .5, telegraph: .8, town: .7 }[t] || 0, W = d.w + .4, H = d.h + extra + .4, z = Math.min(S2 / W, S2 / H); cv2.width = cv2.height = S2; g = q; g.translate(S2 / 2 - d.w * z / 2, S2 / 2 - (d.h - extra) * z / 2); g.scale(z, z);
   const n = {}; for (const p of d.ports) n[p.n] = { P: ATM, z: 0, V: t === 'meter' ? 230 : 11000, isl: { f: 50, T: 400, nodes: [] } }; const p = {}; for (const k in d.p) p[k] = d.p[k].v;
@@ -261,7 +261,7 @@ function frame(dt) {
   stream();
   const x0 = ux(-60), x1 = ux(CW + 60), occ = S.comps.filter(c => c.x + PARTS[c.t].w > x0 && c.x < x1);
   if (cam.z > 1.4 || !big()) for (const t of big() ? near2(x0, x1, 't') : trees) if (t.x > x0 && t.x < x1 && cam.z < 3 && big()) { g.fillStyle = t.k === 'pine' ? '#2a6049' : '#4a7f3d'; g.fillRect(t.x - .7 * t.s, t.y - 2.4 * t.s, 1.4 * t.s, 2.4 * t.s); } else if (t.x > x0 && t.x < x1 && !occ.some(c => t.x > c.x - .9 && t.x < c.x + PARTS[c.t].w + .9)) tree(t);
-  const CL = []; if (big()) { drawCities(occ, CL); drawTrips(); }
+  const CL = []; if (big()) { drawCities(occ, CL); drawTrips(); } if (typeof rivalArt === 'function') rivalArt(CL);
   for (const c of occ) base(c);
   for (const l of S.links) if (l.long && l.k !== 'elec' || l.k === 'shaft' || l.k === 'item') drawLink(l, dt, view.selLink === l);
   for (const l of S.links) if (FL.includes(l.k)) drawLink(l, dt, view.selLink === l);

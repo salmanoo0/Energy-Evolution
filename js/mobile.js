@@ -45,7 +45,7 @@ function act() {
     else if (c || l) {
       let r = null; try { r = c ? (c.n && PARTS[c.t].rd && !c.s.broken ? PARTS[c.t].rd(c)[0] : null) : l.path && linkRd(l)[0]; } catch (_) {}
       const bad = c ? c.s.broken || c.s.trip || c.s.scram : l.burst, own = !(c && fixed(c)), lone = c && PARTS[c.t].ports.length && !S.links.some(q => q.a === c.id || q.b === c.id);
-      h = `<b>${esc(c ? cityOf(c) ? townName(c) : PARTS[c.t].n : linkName(l))}</b><p>${bad ? 'It has stopped working.' : lone ? 'Tap one of its coloured dots, then a matching dot on another part.' : r ? esc(r[0]) + ': ' + esc(String(r[1])) : ''}</p><div class="row">${bad ? B('fix', 'Repair', 1) : ''}${isM() ? B('info', 'Details', !bad) : ''}${c && own ? B('flip', 'Flip') + B('dup', 'Copy') : ''}${own ? B('del', 'Remove') : ''}</div>`;
+      h = `<b>${esc(c ? cityOf(c) ? townName(c) : PARTS[c.t].n : linkName(l))}</b><p>${c && c.s.site ? siteStage(c.s.site) + (c.s.site.m ? ', ' + pc(c.s.site.p) : '') : bad ? 'It has stopped working.' : lone ? 'Tap one of its coloured dots, then a matching dot on another part.' : r ? esc(r[0]) + ': ' + esc(String(r[1])) : ''}</p><div class="row">${bad ? B('fix', c && c.s.site ? 'Project' : 'Repair', 1) : ''}${isM() ? B('info', 'Details', !bad) : ''}${c && own ? B('flip', 'Flip') + B('dup', 'Copy') : ''}${own ? B('del', 'Remove') : ''}</div>`;
     } else if (isM() && camp() && MISSIONS[G.mi] && $('pal').classList.contains('shut') && $('side').classList.contains('shut')) { chip = true; h = `<button data-act="mission"><small>Mission ${G.mi + 1} of ${MISSIONS.length}</small>${esc(MISSIONS[G.mi].n)}</button>`; }
   }
   if (A._h !== h) { A.innerHTML = h; A._h = h; } A.hidden = !h; A.classList.toggle('chip', chip);
@@ -73,4 +73,4 @@ document.addEventListener('gesturestart', e => e.preventDefault()); // stops Saf
 /* ---------- be kind to phones ---------- */
 let slowN = 0, seen = 0; // drop the drawing resolution if frames keep arriving late
 function tune(dt) { if (dt <= 0 || dt >= .1) return; seen++; if (dt > .03) slowN++; if (seen >= 90) { if (slowN > 55 && DPR > 1 && fingers()) { U.maxD = Math.max(1, DPR - .5); sizeCv(); } seen = slowN = 0; } }
-document.addEventListener('visibilitychange', () => { SND.sleep(document.hidden); if (document.hidden && cv && cv._r) store.set(S.mode === 'campaign' ? 'camp' : 'auto', packV()); });
+document.addEventListener('visibilitychange', () => { SND.sleep(document.hidden); if (document.hidden && cv && cv._r) store.set(slotKey(), packV()); });
