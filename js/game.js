@@ -55,6 +55,7 @@ const TECH = [
   T_('batt', 7, 'Grid batteries', 3e7, 110, ['sun'], ['battery', 'geo'], 'Keep noon for the evening.'),
   T_('leo', 7, 'Low-orbit internet', 1.8e8, 150, ['g5', 'sat'], ['pad', 'leodish'], 'Hundreds of small satellites 550 km up. Coverage for everyone, everywhere.'),
   T_('fus', 7, 'Fusion', 3e8, 170, ['batt', 'atom'], ['fusion'], 'A star in a bottle.'),
+  T_('moon', 7, 'Moon landing', 2.5e8, 170, ['leo', 'g5'], ['mhab', 'mfuel', 'mforge', 'mpad', 'mnuke'], 'Twelve people walked there between 1969 and 1972. This time, stay.'),
   T_('mega', 7, 'Megaprojects', 5e8, 180, ['fus', 'leo'], [], 'You have more money than most countries. Time to do something ridiculous with it.')
 ];
 const tech = id => TECH.find(t => t.id === id);
@@ -139,7 +140,7 @@ function unpackGame(g) {
 }
 function classicTowns(ks) { TOWNS.forEach(([, x, k], i) => { const c = addComp('town', x, +(ground(x + 6) - 7).toFixed(1)); c.p.k = ks && ks[i] || k; c.s.tn = i; }); }
 function newCampaign(km = 0, seed = 1) {
-  setWorld(km, seed); S.mode = 'campaign'; S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.leo = 0; S.heat = S.dry = 1; S.fail = true; S.dayRun = true; S.hour = 8; Object.assign(S.env, { wind: 8, cloud: .15, rain: .5 }); S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; S.rep = {}; G = newG(); LIVE.rate = {}; LIVE.inc = 0; COM.pk = []; endDisaster();
+  setWorld(km, seed); S.mode = 'campaign'; S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.leo = 0; S.sky = []; S.lun = 90; S.heat = S.dry = 1; S.fail = true; S.dayRun = true; S.hour = 8; Object.assign(S.env, { wind: 8, cloud: .15, rain: .5 }); S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; S.rep = {}; G = newG(); LIVE.rate = {}; LIVE.inc = 0; COM.pk = []; endDisaster();
   S.marks = []; if (big()) spawnTowns(); else classicTowns(); CHUNK.clear(); if (typeof trees !== 'undefined') trees.forEach(t => t.cut = 0); S.dirty = true;
 }
 const camp = () => S.mode === 'campaign' && G;
@@ -165,7 +166,7 @@ function gameTick(dt) {
   if (camp()) {
     const h = dt * DAY / 3600; G.hrs += h; if (G.hrs >= 24) { G.hrs -= 24; G.day++; } accT += h;
     if (G.cur) { const t = tech(G.cur); G.pr += dt * LIVE.labs / t.work; if (G.pr >= 1) invent(t); }
-    slow += dt; if (slow >= .5) { const d = slow * DAY / 3600 / 24; slow = 0; nextTech(); economy(d); if (G.biz) bizTick(d); } // fraction of a day
+    slow += dt; if (slow >= .5) { const d = slow * DAY / 3600 / 24; slow = 0; nextTech(); economy(d); skyTick(d); if (G.biz) bizTick(d); } // fraction of a day
   }
   disasterTick(dt);
 }
@@ -231,6 +232,7 @@ const FLOOR = [0, 2e5, 2e6, 2e7, 1.5e8, 0];
 function launch(c) { if (c.s.fly && S.t - c.s.fly < 9 || !c.s.on || !afford(5e6)) return false; spend(5e6); c.s.fly = S.t; c.s.due = S.t + 7; return true; }
 
 /* ---------- disasters ---------- */
+const warnT = () => 18 + (typeof skyN === 'function' ? 14 * Math.min(2, skyN('ball')) + 24 * Math.min(1, skyN('eye')) : 0);
 const DIS = { cur: null, next: 0, soon: null, auto: false };
 const DISASTERS = [
   { id: 'storm', n: 'Lightning storm', age: 1, dur: 30, msg: 'Lightning goes for the tallest thing around. Lightning rods protect 16 squares each side.', on() { hold({ wind: 15, cloud: .95, rain: 1 }); }, tick(D, dt) { D.k = (D.k || 1.5) - dt; if (D.k <= 0) { D.k = 2.2 + Math.random() * 2.6; strike(); } } },
@@ -249,11 +251,11 @@ function disasterTick(dt) {
   const D = DIS; if (D.cur) { D.cur.t += dt; if (D.cur.d.tick) D.cur.d.tick(D.cur, dt); if (S.shake) S.shake = Math.max(0, S.shake - dt / 5); if (D.cur.t >= D.cur.d.dur) endDisaster(); return; }
   const run = camp() ? G.mi >= 8 && !G.mega.rain && S.dis !== false : D.auto; if (!run) { D.next = 0; D.soon = null; return; }
   if (!D.next) D.next = S.t + 300 + Math.random() * 420;
-  if (!D.soon && S.t > D.next - 18) { const a = camp() ? ageOf() : 7, L = DISASTERS.filter(d => d.age <= a && (!d.need || d.need())); D.soon = L[Math.floor(Math.random() * L.length)]; }
+  if (!D.soon && S.t > D.next - warnT()) { const a = camp() ? ageOf() : 7, L = DISASTERS.filter(d => d.age <= a && (!d.need || d.need())); D.soon = L[Math.floor(Math.random() * L.length)]; }
   if (S.t >= D.next) { const s = D.soon; D.next = 0; if (s) startDisaster(s.id); }
 }
 function strike() {
-  const tall = S.comps.filter(c => ['pylon', 'wturb', 'cell', 'radio', 'windmill', 'wtank', 'rod', 'hq', 'gwell', 'ctower'].includes(c.t) && !c.s.broken); let c = tall[Math.floor(Math.random() * tall.length)];
+  const tall = S.comps.filter(c => !moonAt(c.x) && ['pylon', 'wturb', 'cell', 'radio', 'windmill', 'wtank', 'rod', 'hq', 'gwell', 'ctower'].includes(c.t) && !c.s.broken); let c = tall[Math.floor(Math.random() * tall.length)];
   if (!c) { const x = 90 + Math.random() * 100 - OX; S.bolt = { x, y: ground(x), t: S.t }; return; }
   const rod = S.comps.find(o => o.t === 'rod' && Math.abs(o.x - c.x - PARTS[c.t].w / 2) < 16); if (rod) c = rod; S.bolt = { x: c.x + PARTS[c.t].w / 2, y: c.y + .1, t: S.t }; if (typeof SND !== 'undefined') SND.hit('thunder', c.x);
   if (c.t === 'rod') { c.s.hits = (c.s.hits || 0) + 1; return; } if (Math.random() < .55) { if (c.t === 'pylon') { const l = S.links.find(l => (l.a === c.id || l.b === c.id) && !l.burst); if (l) { snapLink(l); say('Lightning brought down a power line.', c); } } else if (c.t !== 'hq' && c.t !== 'ctower') breakPart(c, 'Lightning hit the ' + PARTS[c.t].n.toLowerCase() + '.'); }

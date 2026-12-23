@@ -155,12 +155,12 @@ function makeLand(a, b, st, bot) { // outlines of the land between a and b
   const A = Math.floor((a + OX) / st) * st - OX; landP = new Path2D(); landP.moveTo(A, bot); for (let x = A; x <= b; x += st) landP.lineTo(x, ground(x)); landP.lineTo(b, bot); landP.closePath();
   waterP = new Path2D(); for (const l of WL.lakes) { if (l.b < a || l.a > b) continue; const s = l.s; let on = false, e = 0; for (let x = Math.max(l.a, A); x <= Math.min(l.b, b); x += st) { const y = ground(x); e = x; if (y >= s) { if (!on) { waterP.moveTo(x, s); on = true; } waterP.lineTo(x, y); } else if (on) { waterP.lineTo(x, s); waterP.closePath(); on = false; } } if (on) { waterP.lineTo(e, s); waterP.closePath(); } }
   const edge = f => { const p = new Path2D(); let on = false; for (let x = A; x <= b; x += st) { const y = ground(x); if (f(x, y)) { on ? p.lineTo(x, y) : p.moveTo(x, y); on = true; } else on = false; } return p; };
-  const dry = (x, y) => waterAt(x) === null;
+  const dry = (x, y) => waterAt(x) === null && !moonAt(x);
   grassP = edge((x, y) => dry(x, y) && y > -34 && y < -1.6); sandP = edge((x, y) => (y >= -1.7 && (big() || (x > 190 && x < 378))) || (waterAt(x) !== null)); snowP = edge((x, y) => y <= -34 && dry(x, y));
   const s2 = Math.max(1.5, st * 2), B = Math.floor((a + OX) / s2) * s2 - OX; strata = [1.6, 4, 7.5, 12, 18, 26].map((d, i) => { const p = new Path2D(); p.moveTo(B, bot); for (let x = B; x <= b; x += s2) p.lineTo(x, ground(x) * (i < 2 ? 1 : .9) + d + (i < 2 ? 0 : -.6) + Math.sin((x + OX) * .21 + i * 2) * .35 * (i + 1) * .5); p.lineTo(b, bot); p.closePath(); return p; });
 }
 function landNow() { // small map: drawn once. Big map: a window around the camera
-  if (!big()) { if (LW.k !== 'small') { makeLand(-60, 560, .4, 90); LW.k = 'small'; } return; }
+  if (!big() && !U.moon) { if (LW.k !== 'small') { makeLand(-60, 560, .4, 90); LW.k = 'small'; } return; }
   const h = CW / 2 / cam.z, st = 2 ** Math.round(Math.log2(Math.max(.4, .7 / cam.z) / .4)) * .4; if (LW.k === WL.id && LW.st === st && cam.x - h > LW.a && cam.x + h < LW.b) return; Object.assign(LW, { k: WL.id, st, a: cam.x - h * 2 - 20, b: cam.x + h * 2 + 20 }); makeLand(LW.a, LW.b, st, 9000);
 }
 function buildWorld() {
@@ -252,11 +252,11 @@ function icon(t, cv2, S2) { // palette picture, drawn by the same code as the re
 const view = { ghost: null, sel: null, selLink: null, link: null, hover: null, ports: false, showR: true };
 function frame(dt) {
   if (S.shake) { view.sx = (Math.random() - .5) * S.shake * 14 / cam.z; view.sy = (Math.random() - .5) * S.shake * 14 / cam.z; cam.x += view.sx; cam.y += view.sy; }
-  landNow(); g.setTransform(DPR, 0, 0, DPR, 0, 0); const h = sunH(); drawSky(h); const z = cam.z;
+  landNow(); g.setTransform(DPR, 0, 0, DPR, 0, 0); const MO = !!U.moon, h = MO ? moonSun() * 1.4 : sunH(); MO ? moonSky() : drawSky(h); const z = cam.z;
   g.setTransform(DPR * z, 0, 0, DPR * z, DPR * (CW / 2 - cam.x * z), DPR * (CH / 2 - cam.y * z));
   waterBodies(false); seaLife();
-  const LG = g.createLinearGradient(0, -45, 0, 30); LG.addColorStop(0, '#8b8e93'); LG.addColorStop(.35, '#7d7266'); LG.addColorStop(.5, '#7a5c43'); LG.addColorStop(1, '#4a3a34'); g.fillStyle = LG; g.fill(landP);
-  g.save(); g.clip(landP); ['rgba(94,66,43,.55)', 'rgba(74,54,42,.5)', 'rgba(92,80,72,.45)', 'rgba(58,52,54,.45)', 'rgba(44,40,46,.45)', 'rgba(30,28,36,.5)'].forEach((c, i) => { g.fillStyle = c; g.fill(strata[i]); }); if (cam.z > 2.4 || !big()) for (const [x, y, r, k] of big() ? near2(ux(-20), ux(CW + 20), 'r') : rocks) { if (x < ux(-20) || x > ux(CW + 20)) continue; g.beginPath(); g.ellipse(x, y, r * 1.4, r, k * 3, 0, TAU); g.fillStyle = k > .5 ? 'rgba(200,185,165,.14)' : 'rgba(0,0,0,.14)'; g.fill(); } seams(); g.restore();
+  const LG = g.createLinearGradient(0, -45, 0, 30); LG.addColorStop(0, '#8b8e93'); LG.addColorStop(.35, '#7d7266'); LG.addColorStop(.5, '#7a5c43'); LG.addColorStop(1, '#4a3a34'); g.fillStyle = MO ? '#9b9ea4' : LG; g.fill(landP);
+  g.save(); g.clip(landP); ['rgba(94,66,43,.55)', 'rgba(74,54,42,.5)', 'rgba(92,80,72,.45)', 'rgba(58,52,54,.45)', 'rgba(44,40,46,.45)', 'rgba(30,28,36,.5)'].forEach((c, i) => { g.fillStyle = MO ? `rgba(52,54,62,${.1 + i * .03})` : c; g.fill(strata[i]); }); if (cam.z > 2.4 || !big()) for (const [x, y, r, k] of big() ? near2(ux(-20), ux(CW + 20), 'r') : rocks) { if (x < ux(-20) || x > ux(CW + 20)) continue; g.beginPath(); g.ellipse(x, y, r * 1.4, r, k * 3, 0, TAU); g.fillStyle = k > .5 ? 'rgba(200,185,165,.14)' : 'rgba(0,0,0,.14)'; g.fill(); } seams(); g.restore();
   g.lineJoin = 'round'; g.strokeStyle = '#d9bf8c'; g.lineWidth = .5; g.stroke(sandP); g.strokeStyle = '#3f6b32'; g.lineWidth = .62; g.stroke(grassP); g.strokeStyle = '#6fa04a'; g.lineWidth = .24; g.stroke(grassP); g.strokeStyle = '#f2f6fa'; g.lineWidth = .8; g.stroke(snowP);
   stream();
   const x0 = ux(-60), x1 = ux(CW + 60), occ = S.comps.filter(c => c.x + PARTS[c.t].w > x0 && c.x < x1);

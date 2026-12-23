@@ -25,7 +25,7 @@ function ground(x) {
 // surface level of open water at x, or null on dry land
 function waterAt(x) {
   const gy = ground(x);
-  if (big()) { const l = lakeAt(x); return l && gy > l.s ? l.s : null; }
+  if (WL.moon && x > WL.moon.a - 900) return null; if (big()) { const l = lakeAt(x); return l && gy > l.s ? l.s : null; }
   if (x > 8 && x < 47 && gy > -36.5) return -36.5;
   if (x > 86 && x < 101 && gy > -6) return -6;
   if (x > 190 && gy > 0) return 0;
@@ -345,17 +345,17 @@ function step(dt) {
   if (S.test) { const T = S.test; T.h += h; T.want += REP.want * h; T.got += REP.got * h; T.gen += REP.gen * h; T.loss += REP.loss * h; T.co2 += REP.co2 * h; T.heat += REP.heat * h; }
   if (typeof itemsTick === 'function') itemsTick(dt);
   if (typeof commsTick === 'function') commsTick(dt);
-  worldTick(dt); if (typeof gameTick === 'function') gameTick(dt);
+  worldTick(dt); if (typeof skyStep === 'function') skyStep(dt); if (typeof gameTick === 'function') gameTick(dt);
 }
 
 /* ---------- save format ---------- */
-const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs', 'site', 'wr', 'xw', 'trk', 'sk', 'go'];
+const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs', 'site', 'wr', 'xw', 'trk', 'sk', 'go', 'air', 'tr', 'sent'];
 const keepS = c => { const o = {}; let n = 0; for (const k of KEEP) if (c.s[k] !== undefined && c.s[k] !== false) { o[k] = typeof c.s[k] === 'number' ? +c.s[k].toPrecision(6) : c.s[k]; n++; } return n ? o : 0; };
-const pack = share => ({ v: 2, r: 1, k: share || !S.marks || !S.marks.length ? undefined : S.marks, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0].concat(l.k === 'item' && (l.f || l.pr || l.sh > 1) ? [[l.f || '', l.pr || 0, l.sh || 1]] : [])) });
+const pack = share => ({ v: 2, r: 1, k: share || !S.marks || !S.marks.length ? undefined : S.marks, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, sk: packSky(), lu: S.lun === undefined ? undefined : Math.round(S.lun), g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0].concat(l.k === 'item' && (l.f || l.pr || l.sh > 1) ? [[l.f || '', l.pr || 0, l.sh || 1]] : [])) });
 function unpack(o, keep) {
   const st = keep ? new Map(S.comps.map(c => [c.id, c])) : new Map();
   S.comps = []; S.links = []; S.map = new Map(); let m = 1; S.nextId = 1e9; setWorld(...okWorld(o.w)); if (!keep && typeof U !== 'undefined') U.v = Array.isArray(o.v) && o.v.length === 3 && o.v.every(Number.isFinite) ? o.v : null;
-  S.mode = o.m === 'campaign' ? 'campaign' : 'sandbox'; S.leo = clamp((+o.leo || 0) * (o.r ? 1 : 4), 0, 5000); // older saves counted satellites in groups of four
+  S.sky = openSky_(o.sk); S.lun = Number.isFinite(o.lu) ? clamp(o.lu, 0, LUNAR) : undefined; S.mode = o.m === 'campaign' ? 'campaign' : 'sandbox'; S.leo = clamp((+o.leo || 0) * (o.r ? 1 : 4), 0, 5000); // older saves counted satellites in groups of four
   for (const [id, t, x, y, f, p, ks] of (o.c || []).slice(0, 1500)) {
     if (!Object.hasOwn(PARTS, t) || typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y) || !Number.isInteger(id)) continue;
     const c = addComp(t, x - OX, y, null, f); S.map.delete(c.id); c.id = id; S.map.set(id, c); m = Math.max(m, id);

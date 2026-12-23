@@ -6,12 +6,13 @@ const GEN = { '1G': { bw: .03, max: .0024, mimo: 1, col: '200,190,170', when: 'v
 const GENS = Object.keys(GEN), genI = g => GENS.indexOf(g);
 const isData = c => PARTS[c.t].data;
 function buildComms() { COM.nodes = S.comps.filter(isData); COM.acc = 9; }
-const antY = c => c.y + (isData(c).ant || 0), kmOf = (x1, x2) => Math.max(.01, Math.abs(x1 - x2) * CELL / 1000);
+const antY = c => c.y + (isData(c).ant || 0), kmOf = (x1, x2) => moonAt(x1) !== moonAt(x2) ? 384400 : Math.max(.01, Math.abs(x1 - x2) * CELL / 1000);
 const horizon = (h1, h2) => 4.12 * (Math.sqrt(Math.max(2, h1)) + Math.sqrt(Math.max(2, h2)));
 function hgt(c) { const x = c.x + PARTS[c.t].w / 2, g = Math.min(ground(x), 0); return Math.max(2, (g - antY(c)) * CELL); }
 const altOf = c => Math.max(2, -antY(c) * CELL);
 // How much a signal fades on the way, in dB. Below 30 MHz it can follow the ground or bounce off the upper air.
 // Above that: the Hata and COST-231 formulas engineers plan masts with, plus 10 dB for walls and bodies, and the denser 3GPP city model in towns.
+const fadeE = (...a) => fade(...a);
 function fade(f, d, hb, city) {
   const F = Math.max(150, f), l = Math.log10(F), h = Math.log10(clamp(hb, 20, 200)), D = Math.max(.05, d), free = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(D);
   const land = (F <= 1500 ? 69.55 + 26.16 * l : 46.3 + 33.9 * l) - 13.82 * h + (44.9 - 6.55 * h) * Math.log10(D) - 2 * Math.log10(F / 28) ** 2 - 5.4 + 10;
@@ -25,8 +26,9 @@ function shortwave(f, d, wet) {
 }
 const gainOf = t => (isData(t).g || 0) + (t.t === 'cell' && t.p.gen === '5G' && t.p.mhz >= 2300 ? 8 : 0); // 5G on high bands uses many small aerials to aim its beam
 function rxPower(t, r, f) {
-  const xa = t.x + PARTS[t.t].w / 2, xb = r.x + PARTS[r.t].w / 2, d = kmOf(xa, xb), D = isData(t), R = isData(r), hor = horizon(altOf(t), altOf(r)); let L, why = 'clear path', sky = false;
-  if (f < 30) { const w = shortwave(f, d, seaLen(xa, xb) > Math.abs(xb - xa) * .6); L = w.L; why = w.why; sky = !!w.sky; }
+  const xa = t.x + PARTS[t.t].w / 2, xb = r.x + PARTS[r.t].w / 2, d = kmOf(xa, xb), D = isData(t), R = isData(r), mo = moonAt(xb), hor = horizon(altOf(t), altOf(r)) * (mo ? .45 : 1); let L, why = 'clear path', sky = false; if (d > 3e5) return { dbm: -400, d, hor, why: 'on another world. Only big dishes reach that far', sky };
+  if (mo) { L = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(d); if (d > hor) { L += Math.min(90, (d / hor - 1) * 70 + 8); why = 'below the horizon. The Moon has no upper air to bounce radio back'; } }
+  else if (f < 30) { const w = shortwave(f, d, seaLen(xa, xb) > Math.abs(xb - xa) * .6); L = w.L; why = w.why; sky = !!w.sky; }
   else {
     const town = big() && !!cityAt(xb); L = fade(f, d, hgt(t), town); if (town) why = 'through the city';
     if (d > hor) { L += Math.min(90, (d / hor - 1) * 70 + 8); why = 'below the horizon'; }
@@ -38,7 +40,7 @@ function rxPower(t, r, f) {
   return { dbm: D.tx(t) + gainOf(t) + (R.g || 0) - L, d, hor, why, sky };
 }
 // roughly how far a tower's signal is usable, in km
-function cellRange(t, city) { const G = GEN[t.p.gen], hor = horizon(hgt(t), 2); let d = .05; while (d < 80 && t.p.dbm + gainOf(t) - fade(t.p.mhz, d, hgt(t), city) - (d > hor ? (d / hor - 1) * 70 + 8 : 0) - noise(G.bw) > -4 && !(t.p.gen === '2G' && d > 35)) d *= 1.03; return d; }
+function cellRange(t, city) { const G = GEN[t.p.gen], mo = moonAt(t.x), hor = horizon(hgt(t), 2) * (mo ? .45 : 1), fade = mo ? (f, d) => 32.44 + 20 * Math.log10(f) + 20 * Math.log10(d) : fadeE; let d = .05; while (d < 80 && t.p.dbm + gainOf(t) - fade(t.p.mhz, d, hgt(t), city) - (d > hor ? (d / hor - 1) * 70 + 8 : 0) - noise(G.bw) > -4 && !(t.p.gen === '2G' && d > 35)) d *= 1.03; return d; }
 
 /* ---------- how far a cable or a dish can go in one stretch ---------- */
 const OPTIC = 80, DISH = 50; // km. Ordinary optics manage 80 km of fibre. Longer needs line amplifiers, which only big stations have
@@ -46,7 +48,7 @@ const isHaul = c => ['land', 'dcenter', 'exch', 'town'].includes(c.t), isJoin = 
 const SEEN = new Map();
 function canSee(a, b) { // microwave dishes need a clear line, over hills and over the curve of the Earth
   const k = [WL.id, a.id, b.id, a.x + OX, b.x + OX, a.y, b.y].join(); if (SEEN.has(k)) return SEEN.get(k); if (SEEN.size > 3000) SEEN.clear();
-  const xa = a.x + 1.5, xb = b.x + 1.5, d = kmOf(xa, xb), ya = antY(a) + 2, yb = antY(b) + 2; let ok = d <= DISH; for (let i = 1; ok && i < 90; i++) { const u = i / 90, x = lerp(xa, xb, u); if (Math.min(ground(x), waterAt(x) === null ? 1e9 : waterAt(x)) - d * u * d * (1 - u) / 17 / CELL < lerp(ya, yb, u) + .3) ok = false; } SEEN.set(k, ok); return ok;
+  const xa = a.x + 1.5, xb = b.x + 1.5, d = kmOf(xa, xb), ya = antY(a) + 2, yb = antY(b) + 2; let ok = d <= DISH; for (let i = 1; ok && i < 90; i++) { const u = i / 90, x = lerp(xa, xb, u); if (Math.min(ground(x), waterAt(x) === null ? 1e9 : waterAt(x)) - d * u * d * (1 - u) / 17 / CELL * (moonAt(xa) ? 4.9 : 1) < lerp(ya, yb, u) + .3) ok = false; } SEEN.set(k, ok); return ok;
 }
 const mw = d => 10 ** (d / 10), dbm = m => 10 * Math.log10(Math.max(m, 1e-30));
 const noise = bw => -174 + 10 * Math.log10(bw * 1e6) + 7;
@@ -71,7 +73,7 @@ function commsTick(dt) {
   const leo = S.leo >= LEO0 ? N.filter(c => isData(c).leo && up(c)) : []; COM.leos = leo;
   for (let i = 0; i < leo.length; i++) for (let j = i + 1; j < leo.length; j++) { const o = { sat: true, leo: true, ms: 12 + kmOf(leo[i].x, leo[j].x) / 300, mbps: 220 }; adj.get(leo[i]).push([leo[j], o]); adj.get(leo[j]).push([leo[i], o]); }
   const sats = N.filter(c => isData(c).sat && up(c)); COM.sats = sats;
-  for (let i = 0; i < sats.length; i++) for (let j = i + 1; j < sats.length; j++) { const o = { sat: true, ms: 240, mbps: 150 }; adj.get(sats[i]).push([sats[j], o]); adj.get(sats[j]).push([sats[i], o]); }
+  for (let i = 0; i < sats.length; i++) for (let j = i + 1; j < sats.length; j++) { const ma = moonAt(sats[i].x), mb = moonAt(sats[j].x); if (ma && mb && !skyN('lun')) continue; const o = { sat: true, ms: ma !== mb ? 1282 : ma ? 12 : 240, mbps: ma !== mb ? 600 : 150 }; adj.get(sats[i]).push([sats[j], o]); adj.get(sats[j]).push([sats[i], o]); }
   COM.adj = adj;
   for (const c of N) { c.s.net = null; if (!up(c)) continue; const m = reach(c); let terms = 0, dc = null, far = null; for (const [o, v] of m) if (o !== c && isData(o).term) { terms++; if (isData(o).net && (!dc || v.ms < dc.ms)) dc = v; const d = Math.abs(o.x - c.x); if (!far || d > far.d) far = { c: o, d, ...v }; } c.s.net = { terms, dc, far }; }
 }

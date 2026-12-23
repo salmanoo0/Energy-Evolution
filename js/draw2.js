@@ -1,6 +1,6 @@
 // Drawing for industry, companies, towns that grow, and trouble in the sky.
 'use strict';
-const seamC = { coal: ['#14161a', '#2b3037'], iron: ['#a4523a', '#c9775a'], copper: ['#2f8c78', '#5fbfa8'], sand: ['#e2cf98', '#f4e6bc'] };
+const seamC = { coal: ['#14161a', '#2b3037'], iron: ['#a4523a', '#c9775a'], copper: ['#2f8c78', '#5fbfa8'], sand: ['#e2cf98', '#f4e6bc'], ice: ['#a9dcf2', '#e6f8ff'], rego: ['#6f737c', '#a6abb4'] };
 function seams() {
   if (cam.z < 1.4) return; for (const d of DEPOSITS) { const dh = d.h === undefined ? d.x0 : d.h; if (wx(d.x1) < -40 || wx(d.x0) > CW + 40) continue; const [a, b] = seamC[d.t];
     for (let i = 0; i < 46; i++) { const u = hash(i + dh * 3), x = lerp(d.x0, d.x1, u), y = ground(x) + 1.3 + hash(i * 3 + dh) * 5.4, r = .35 + hash(i + 9) * .75; g.save(); g.translate(x, y); g.rotate(hash(i + 4) * 3); poly([[-r, -r * .3], [-r * .2, -r * .7], [r, -r * .35], [r * .75, r * .5], [-r * .5, r * .6]], a, 0); poly([[-r * .5, -r * .25], [0, -r * .5], [r * .45, -r * .2], [0, r * .05]], b, 0); g.restore(); } }
@@ -75,6 +75,6 @@ function overSky(dt) { // world units, drawn last
   if (S.bolt && S.t - S.bolt.t < .45 && S.t >= S.bolt.t) { const b = S.bolt, q = 1 - (S.t - b.t) / .45, top = uy(-10); g.globalCompositeOperation = 'lighter'; for (const [w, c] of [[9 * u, 'rgba(150,170,255,.35)'], [3 * u, 'rgba(255,255,255,.95)']]) { g.beginPath(); g.moveTo(b.x + 3, top); const n = 9; for (let i = 1; i <= n; i++) { const t = i / n; g.lineTo(lerp(b.x + 3, b.x, t) + (i < n ? (hash(i + b.t) - .5) * 4.5 : 0), lerp(top, b.y, t)); } g.strokeStyle = c; g.lineWidth = w * (.5 + q); g.stroke(); } g.globalCompositeOperation = 'source-over'; }
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (S.bolt && S.t - S.bolt.t < .16 && S.t >= S.bolt.t && !matchMedia('(prefers-reduced-motion:reduce)').matches) { g.fillStyle = 'rgba(225,232,255,.28)'; g.fillRect(0, 0, CW, CH); }
-  if (D2 === 'storm' || D2 === 'gale') { g.strokeStyle = 'rgba(200,220,240,.35)'; g.lineWidth = 1; g.beginPath(); const sl = S.env.wind * .9; for (let i = 0; i < 230; i++) { const x = (hash(i) * (CW + 200) + S.t * sl * 30) % (CW + 200) - 100, y = (hash(i + 500) * CH + S.t * 950) % CH; g.moveTo(x, y); g.lineTo(x + sl * .55, y + 17); } g.stroke(); }
+  if (U.moon) return; if (D2 === 'storm' || D2 === 'gale') { g.strokeStyle = 'rgba(200,220,240,.35)'; g.lineWidth = 1; g.beginPath(); const sl = S.env.wind * .9; for (let i = 0; i < 230; i++) { const x = (hash(i) * (CW + 200) + S.t * sl * 30) % (CW + 200) - 100, y = (hash(i + 500) * CH + S.t * 950) % CH; g.moveTo(x, y); g.lineTo(x + sl * .55, y + 17); } g.stroke(); }
   if (D2 === 'heat') { g.fillStyle = 'rgba(255,150,40,.1)'; g.fillRect(0, 0, CW, CH); } if (D2 === 'drought') { g.fillStyle = 'rgba(200,150,70,.1)'; g.fillRect(0, 0, CW, CH); }
 }

@@ -27,7 +27,7 @@ function bag(c) { const o = {}, add = q => { for (const k in q || {}) if (Object
 function campDel() {
   const c = view.sel, l0 = view.selLink; if (!c && !l0) return; const L = c ? S.links.filter(l => l.a === c.id || l.b === c.id) : [l0], paid = L.map(l => l.paid || 0), v0 = G.cash, o = c ? bag(c) : {}; for (const l of L) for (const it of l.items || []) o[it.t] = (o[it.t] || 0) + 1;
   if (c) { refund(c); delComp(c); } else { refundL(l0); S.links = S.links.filter(l => l !== l0); S.dirty = true; } const n = Object.values(o).reduce((a, b) => a + b, 0), v = Object.entries(o).reduce((s, [t, q]) => s + worth(t) * q, 0); if (v > 0) pay('Goods', v);
-  TRASH.push({ g: G, w: WL.id, ox: OX, c, L, paid, cash: G.cash - v0 }); if (TRASH.length > 30) TRASH.shift(); select(null); commit(); hbtn(); undoToast(`Removed the ${(c ? PARTS[c.t].n : linkName(l0)).toLowerCase()}.${n ? ` The ${Math.ceil(n)} ${n === 1 ? 'load' : 'loads'} inside sold for ${usd(v)}.` : ''}`);
+  TRASH.push({ g: G, w: WL.id, ox: OX, c, L, paid, cash: G.cash - v0 }); if (TRASH.length > 30) TRASH.shift(); select(null); commit(); hbtn(); undoToast(`Removed the ${(c ? PARTS[c.t].n : linkName(l0)).toLowerCase().replace('moon', 'Moon')}.${n ? ` The ${Math.ceil(n)} ${n === 1 ? 'load' : 'loads'} inside sold for ${usd(v)}.` : ''}`);
 }
 function undoToast(m) { toast(m + ' Undo'); const b = $('toast').lastChild, T = TRASH[TRASH.length - 1]; b.classList.add('und'); b.onclick = () => { if (TRASH[TRASH.length - 1] === T) undel(); b.remove(); }; }
 function undel() {

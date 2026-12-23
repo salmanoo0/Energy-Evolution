@@ -98,7 +98,7 @@ function changeWorld(km, seed) {
 const CHUNK = new Map(), h1 = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 function chunk(i) {
   let v = CHUNK.get(i); if (v) return v; v = { t: [], r: [] }; CHUNK.set(i, v); const wood = .12 + .75 * h1(Math.floor(i / 5) + WL.seed * 3), sd = WL.seed * 13;
-  for (let j = i * 51; j < i * 51 + 51; j++) { const X = j * 1.25 + h1(j + sd) * 1.1, x = X - OX, y = ground(x); if (X < -30 || waterAt(x) !== null || y > -2.2 || y < -39 || Math.abs(ground(x + 1) - ground(x - 1)) > 3.4 || cityAt(x, 6)) continue; if (h1(j + 9 + sd) > (X < 101 ? 1 : X < 250 ? .32 : wood)) continue; const L = y > -6.5 && lakeAt(x - 60) !== lakeAt(x + 60); v.t.push({ x, y, k: L ? 'palm' : y < -16 ? 'pine' : 'oak', s: .8 + h1(j + 3) * .8, i: j }); }
+  for (let j = i * 51; j < i * 51 + 51; j++) { const X = j * 1.25 + h1(j + sd) * 1.1, x = X - OX, y = ground(x); if (X < -30 || waterAt(x) !== null || y > -2.2 || y < -39 || Math.abs(ground(x + 1) - ground(x - 1)) > 3.4 || cityAt(x, 6) || moonAt(x)) continue; if (h1(j + 9 + sd) > (X < 101 ? 1 : X < 250 ? .32 : wood)) continue; const L = y > -6.5 && lakeAt(x - 60) !== lakeAt(x + 60); v.t.push({ x, y, k: L ? 'palm' : y < -16 ? 'pine' : 'oak', s: .8 + h1(j + 3) * .8, i: j }); }
   for (let j = 0; j < 38; j++) { const k = i * 38 + j, x = (i + h1(k + 50)) * 63.75 - OX; v.r.push([x, ground(x) + 2 + h1(k + 77) * 30, .15 + h1(k) * .5, h1(k + 5)]); } return v;
 }
 function near2(a, b, k) { const o = []; for (let i = Math.floor((a + OX) / 63.75); i <= Math.floor((b + OX) / 63.75); i++) for (const q of chunk(i)[k]) o.push(q); return o; }
