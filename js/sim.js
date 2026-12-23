@@ -351,7 +351,7 @@ function step(dt) {
 /* ---------- save format ---------- */
 const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs'];
 const keepS = c => { const o = {}; let n = 0; for (const k of KEEP) if (c.s[k] !== undefined && c.s[k] !== false) { o[k] = typeof c.s[k] === 'number' ? +c.s[k].toPrecision(6) : c.s[k]; n++; } return n ? o : 0; };
-const pack = share => ({ v: 2, r: 1, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
+const pack = share => ({ v: 2, r: 1, k: share || !S.marks || !S.marks.length ? undefined : S.marks, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
 function unpack(o, keep) {
   const st = keep ? new Map(S.comps.map(c => [c.id, c])) : new Map();
   S.comps = []; S.links = []; S.map = new Map(); let m = 1; S.nextId = 1e9; setWorld(...okWorld(o.w)); if (!keep && typeof U !== 'undefined') U.v = Array.isArray(o.v) && o.v.length === 3 && o.v.every(Number.isFinite) ? o.v : null;
@@ -364,7 +364,7 @@ function unpack(o, keep) {
     if (c.s.tn !== undefined && !(Number.isInteger(c.s.tn) && c.s.tn >= 0 && c.s.tn < (big() ? WL.cities.length : 4))) delete c.s.tn;
     const old = st.get(id); if (old && old.t === t) { c.s = old.s; c.w = old.w; c.a = old.a; c.n = old.n; }
   }
-  S.nextId = m + 1; spawnTowns();
+  S.nextId = m + 1; spawnTowns(); S.marks = typeof cleanMarks === 'function' ? cleanMarks(o.k) : []; if (!keep && typeof U !== 'undefined') U.back = null;
   for (const [k, a, ap, b, bp, dia, hv] of (o.l || []).slice(0, 3000)) {
     const A = byId(a), Bb = byId(b); if (!A || !Bb || !portOf(A, ap) || !portOf(Bb, bp)) continue;
     addLink(A, ap, Bb, bp, k === 'elec' ? { heavy: !!hv } : dia ? { dia: clamp(+dia, .05, 6) } : {});

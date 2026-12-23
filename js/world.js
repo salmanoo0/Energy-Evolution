@@ -91,7 +91,7 @@ function spawnTowns(ks) {
 function changeWorld(km, seed) {
   const ox = OX, pays = S.mode === 'campaign', ks = {}; for (const c of S.comps) if (c.s.tn !== undefined) ks[c.s.tn] = c.p.k;
   const stay = c => c.s.tn === undefined && c.x + ox + PARTS[c.t].w <= 187, ids = new Set(S.comps.filter(stay).map(c => c.id)); let sold = 0; for (const l of S.links) if (!(ids.has(l.a) && ids.has(l.b)) && pays) spend(-linkCost(l)); for (const c of S.comps) if (!ids.has(c.id) && c.s.tn === undefined) { sold++; if (pays) spend(-refundOf(c)); }
-  S.links = S.links.filter(l => ids.has(l.a) && ids.has(l.b)); S.comps = S.comps.filter(c => ids.has(c.id)); S.map = new Map(S.comps.map(c => [c.id, c])); for (const c of S.comps) c.x += ox; setWorld(km, seed); if (big()) spawnTowns(ks); else if (pays) classicTowns(ks); S.dirty = true; build(); return sold;
+  S.links = S.links.filter(l => ids.has(l.a) && ids.has(l.b)); S.comps = S.comps.filter(c => ids.has(c.id)); S.map = new Map(S.comps.map(c => [c.id, c])); for (const c of S.comps) c.x += ox; setWorld(km, seed); if (big()) spawnTowns(ks); else if (pays) classicTowns(ks); S.marks = (S.marks || []).filter(m => m.x <= 187); if (typeof U !== 'undefined') U.back = null; S.dirty = true; build(); return sold;
 }
 
 /* ---------- trees and stones, made as you go ---------- */

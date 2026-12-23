@@ -12,14 +12,16 @@ layout();
 /* ---------- one finger moves the map, two zoom, a tap picks ---------- */
 function touchDown(X, Y, x, y) {
   const pan = { pan: 1, X, Y, cx: cam.x, cy: cam.y };
+  if (U.ruler) { pan.rul = 1; drag = pan; return; }
   if (U.tool) { const G = view.ghost, d = PARTS[G.t], m = 16 / cam.z; drag = x > G.x - m && x < G.x + d.w + m && y > G.y - m && y < G.y + d.h + m ? { gh: 1, X, Y, dx: x - G.x, dy: y - G.y } : pan; return; }
   if (view.link && view.link.armed) { drag = pan; return; }
+  const pin = pickPin(X, Y); if (pin) { drag = { pin, X, Y, dx: x - pin.x + OX, dy: y - pin.y }; return; }
   const p = pickPort(x, y); if (p && (view.sel === p.c || cam.z >= 17)) { view.link = { ...p, x, y }; drag = { link: 1, X, Y, fresh: 1 }; return; }
   const c = pickComp(x, y); if (c && c === view.sel) { drag = { c, X, Y, dx: x - c.x, dy: y - c.y, ox: c.x, oy: c.y }; return; }
   drag = pan; pan.tap = c; if (!c) pan.tapL = pickLink(x, y);
 }
 function touchUp(d, still, x, y) { // true when the touch has been dealt with
-  if (d.gh) return true;
+  if (d.gh) return true; if (d.rul || d.pin) return false;
   if (U.tool) { if (still) { const G = view.ghost; [G.x, G.y] = snap(G.t, x, y); } return true; }
   if (d.pan && view.link && view.link.armed) { if (still) { endLink(x, y); act(); } return true; }
   if (d.pan && still) { if (d.tap) { tapComp(d.tap); return true; } if (d.tapL) { select(null, d.tapL); return true; } }
@@ -35,7 +37,8 @@ function placeGhost() {
 /* ---------- the bar that says what your finger can do ---------- */
 function act() {
   const A = $('act'); if (!A) return; let h = '', chip = false; const sheet = isM() && !$('side').classList.contains('shut') && !isL(), c = view.sel, l = view.selLink, B = (k, n, go) => `<button class="b${go ? ' go' : ''}" data-act="${k}">${n}</button>`;
-  if (fingers() || isM() || (big() && view.link && view.link.armed)) {
+  if (U.ruler) h = rulerBar(B);
+  else if (fingers() || isM() || (big() && view.link && view.link.armed)) {
     if (U.tool) h = `<b>${esc(PARTS[U.tool].n)}${camp() ? ', ' + usd(costOf(U.tool)) : ''}</b><p>Drag it into place, or tap where it should go.</p><div class="row">${B('cancel', 'Cancel')}${B('flipg', 'Flip')}${B('place', 'Place it', 1)}</div>`;
     else if (view.link && view.link.armed) h = `<b>Connect ${NAMEK[view.link.k]}</b><p>${big() && (view.link.k === 'elec' || view.link.k === 'data') ? 'Travel as far as you like, then pick the other end. It must be the same colour.' : 'Tap another connection of the same colour, or an empty spot to make a corner.'}</p><div class="row">${B('unlink', 'Cancel')}${big() ? B('map', 'Travel with the map', 1) : ''}</div>`;
     else if (sheet) h = '';
@@ -51,17 +54,17 @@ function act() {
 }
 $('act').onclick = e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'cancel') setTool(null); if (a === 'place') placeGhost(); if (a === 'flipg') view.ghost.f = !view.ghost.f; if (a === 'unlink') view.link = null; if (a === 'map') return mapDlg();
+  if (a === 'cancel') setTool(null); if (a === 'place') placeGhost(); if (a === 'flipg') view.ghost.f = !view.ghost.f; if (a === 'unlink') view.link = null; if (a === 'map') return mapDlg(); if (a === 'rclear') { U.ruler.a = U.ruler.b = U.ruler.live = null; } if (a === 'rdone') return setRuler(false);
   if (a === 'flip') flip(); if (a === 'dup') dup(); if (a === 'del') del(); if (a === 'info') openSide('part'); if (a === 'mission') openSide('story');
   if (a === 'fix') { if (view.sel) repair(view.sel); else { view.selLink.burst = false; view.selLink.hot = 0; S.dirty = true; } }
   act();
 };
 $('mb').onclick = e => {
   const i = e.target.id, sd = $('side'), pl = $('pal');
-  if (i === 'm-build') { sd.classList.add('shut'); setTool(null); view.link = null; pl.classList.toggle('shut'); if (!pl.classList.contains('shut')) { view.sel = view.selLink = null; } }
+  if (i === 'm-build') { sd.classList.add('shut'); setTool(null); view.link = null; U.ruler = null; pl.classList.toggle('shut'); if (!pl.classList.contains('shut')) { view.sel = view.selLink = null; } }
   if (i === 'm-info') { if (sd.classList.contains('shut')) openSide(['co', 'report', 'air'].includes(U.tab) ? U.tab : 'story'); else sd.classList.add('shut'); }
   if (i === 'm-speed') setSpeed({ 0: 1, 1: 4, 4: 12, 12: 0 }[S.speed]);
-  if (i === 'm-more') { const d = $('dlg'); d.className = 'big'; const b = (id, n) => `<button class="b" data-go="${id}">${n}</button>`; d.innerHTML = `<h2>More</h2><div class="more">${camp() ? '' : b('undo', 'Undo') + b('redo', 'Redo')}${big() ? b('map', 'Map') : ''}${b('world', 'World size')}${b('wx', 'Weather and rules')}${b('snd', SND.on ? 'Turn sound off' : 'Turn sound on')}${b('share', 'Share')}${b('files', 'Saves')}${b('help', 'Help')}${b('home', 'Main menu')}${document.fullscreenEnabled ? b('full', 'Full screen') : ''}<button class="b" data-x>Close</button></div>`; d.showModal(); }
+  if (i === 'm-more') { const d = $('dlg'); d.className = 'big'; const b = (id, n) => `<button class="b" data-go="${id}">${n}</button>`; d.innerHTML = `<h2>More</h2><div class="more">${camp() ? '' : b('undo', 'Undo') + b('redo', 'Redo')}${big() ? b('map', 'Map') : ''}${b('points', 'Points')}${b('ruler', 'Measure')}${b('world', 'World size')}${b('wx', 'Weather and rules')}${b('snd', SND.on ? 'Turn sound off' : 'Turn sound on')}${b('share', 'Share')}${b('files', 'Saves')}${b('help', 'Help')}${b('home', 'Main menu')}${document.fullscreenEnabled ? b('full', 'Full screen') : ''}<button class="b" data-x>Close</button></div>`; d.showModal(); }
   act();
 };
 $('shut').addEventListener('click', () => setTimeout(act)); addEventListener('orientationchange', () => setTimeout(sizeCv, 250));

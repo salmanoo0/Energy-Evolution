@@ -106,4 +106,4 @@ const ERAS = [
       const w1 = at('wturb', 151, { mw: 5 }), w2 = at('wturb', 162, { mw: 5 }), M = xy('meter', 134.5, -13.5), tw = at('town', 137, { k: 20 }); L(w1, 'e', bus, 'a'); L(w2, 'e', bus, 'a'); L(bus, 'a', M, 'a', { heavy: true }); L(M, 'b', tw, 'e', { heavy: true });
     } }
 ];
-function loadEra(i) { setWorld(0, 1); S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; ERAS[i].make(kit()); S.hour = ERAS[i].hour; S.dirty = true; COM.pk = []; }
+function loadEra(i) { setWorld(0, 1); S.marks = []; S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; ERAS[i].make(kit()); S.hour = ERAS[i].hour; S.dirty = true; COM.pk = []; }

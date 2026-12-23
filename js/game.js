@@ -139,7 +139,7 @@ function unpackGame(g) {
 function classicTowns(ks) { TOWNS.forEach(([, x, k], i) => { const c = addComp('town', x, +(ground(x + 6) - 7).toFixed(1)); c.p.k = ks && ks[i] || k; c.s.tn = i; }); }
 function newCampaign(km = 0, seed = 1) {
   setWorld(km, seed); S.mode = 'campaign'; S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.leo = 0; S.heat = S.dry = 1; S.fail = true; S.dayRun = true; S.hour = 8; Object.assign(S.env, { wind: 8, cloud: .15, rain: .5 }); S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; S.rep = {}; G = newG(); LIVE.rate = {}; LIVE.inc = 0; COM.pk = []; endDisaster();
-  if (big()) spawnTowns(); else classicTowns(); CHUNK.clear(); if (typeof trees !== 'undefined') trees.forEach(t => t.cut = 0); S.dirty = true;
+  S.marks = []; if (big()) spawnTowns(); else classicTowns(); CHUNK.clear(); if (typeof trees !== 'undefined') trees.forEach(t => t.cut = 0); S.dirty = true;
 }
 const camp = () => S.mode === 'campaign' && G;
 const locked = c => c.s.tn !== undefined;

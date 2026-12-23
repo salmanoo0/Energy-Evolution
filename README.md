@@ -21,6 +21,10 @@ Pick a size before you start, or press **World** at any time: the original 3 km 
 
 Cities in generated worlds are real size, up to 21 km across and 2 million people, with homes, hospitals, schools, factories, airports and more. They use your electricity, water, data and goods. Freight yards deliver by lorry and ship.
 
+## Measuring and points
+
+Press **Measure** (or R) and click two points to see the distance, and whether towers, phones or cables can span it. Press **Points** (or P) to save a spot, then come back with the button at the screen edge or keys 1 to 9. B goes back to where you were.
+
 ## Real distances
 
 - Phones reach a tower from about 3 km (fast 5G) to 35 km or more (1G and 2G), using the Hata, COST-231 and 3GPP path loss formulas.
