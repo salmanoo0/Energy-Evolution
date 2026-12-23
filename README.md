@@ -8,7 +8,7 @@ A browser game about how people learned to make energy and talk over distance, f
 
 ## Two modes
 
-- **Space:** climb from the clouds to the Moon at real heights. Float balloons and airships, launch satellites and a space station, and build a working base on the Moon. Orbits, air pressure, signal delays and what cannot work without air follow real physics.
+- **Space:** scroll straight up from the ground, through the clouds, past the satellites and on to the Moon, in one continuous sky. Float airships that really carry phone signal, launch satellites and a space station, look through a space telescope, and build a working base on the Moon. Heights are true near the ground and squeezed further up. **Real scale** shows the true distance.
 - **Guide:** every machine explained: what it does, when to use it and why, with a working example you can try without touching your own game.
 - **Business:** start in the 1690s or in 2027 with the money you choose. Hire contractors or build from your own blueprints, negotiate and sign contracts with penalties for downtime, hire staff, pitch to investors, bid for radio licences, and win customers from six rival companies. A calendar shows every deadline. Seven days without money and you are bankrupt.
 - **Campaign:** start with $600 and a river. Mill flour, mine coal, move it on conveyor belts, research inventions, and run your own power, telecom and phone companies. There are 35 missions.
@@ -27,6 +27,13 @@ Cities in generated worlds are real size, up to 21 km across and 2 million peopl
 ## Measuring and points
 
 Press **Measure** (or R) and click two points to see the distance, and whether towers, phones or cables can span it. Press **Points** (or P) to save a spot, then come back with the button at the screen edge or keys 1 to 9. B goes back to where you were.
+
+## Copying, eclipses and space junk
+
+- Press **Copy** (or V), drag a box around some machines and click where the copy should go. Settings, wires and belts come along.
+- The Moon changes shape through its month. A solar eclipse cuts solar farms for hours, and a lunar eclipse turns the Moon red.
+- Satellites at the same height can collide. The pieces threaten everything else in low orbit until a clean-up satellite removes them.
+- Press H to hide every button.
 
 ## Real distances
 
