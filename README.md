@@ -8,6 +8,7 @@ A browser game about how people learned to make energy and talk over distance, f
 
 ## Two modes
 
+- **Guide:** every machine explained: what it does, when to use it and why, with a working example you can try without touching your own game.
 - **Business:** start in the 1690s or in 2027 with the money you choose. Hire contractors or build from your own blueprints, negotiate and sign contracts with penalties for downtime, hire staff, pitch to investors, bid for radio licences, and win customers from six rival companies. A calendar shows every deadline. Seven days without money and you are bankrupt.
 - **Campaign:** start with $600 and a river. Mill flour, mine coal, move it on conveyor belts, research inventions, and run your own power, telecom and phone companies. There are 35 missions.
 - **Sandbox:** every part is free. Eight eras of history, each with a working example to take apart.

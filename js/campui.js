@@ -5,7 +5,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem('w2w.' + k
 const U = { cat: 'Water', tab: 'story', era: 3, done: store.get('done') || {}, trace: 0, hist: [], tool: null, find: '' };
 const eras = i => ERAS[i];
 function modeUI() { // switch the header, tools and panels between the two modes
-  const c = !!camp(); document.body.dataset.mode = S.mode; $('eras').hidden = c; $('eras').style.display = c ? 'none' : ''; $('camp').hidden = !c; $('undo').hidden = $('redo').hidden = c; $('undo').style.display = $('redo').style.display = c ? 'none' : ''; $('hour').disabled = c; if (c) { U.cat = 'Motion'; campBar(true); if (U.tab === 'story' || U.tab === 'co') ; } filter(); DIS.next = 0;
+  const c = !!camp(); document.body.dataset.mode = S.mode; $('eras').hidden = c; $('eras').style.display = c ? 'none' : ''; $('camp').hidden = !c; $('redo').hidden = c; $('redo').style.display = c ? 'none' : ''; hbtn(); $('hour').disabled = c; if (c) { U.cat = 'Motion'; campBar(true); if (U.tab === 'story' || U.tab === 'co') ; } filter(); DIS.next = 0;
 }
 /* ---------- start menu ---------- */
 function menu() {

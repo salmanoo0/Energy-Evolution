@@ -2,7 +2,7 @@
 // Everything lives in G.biz (called Z here), so it is saved with the company. Days are game days; dates come from dateOf().
 'use strict';
 const biz = () => camp() && G.biz ? G.biz : null;
-const slotKey = () => S.mode === 'campaign' ? (G && G.biz ? 'biz' : 'camp') : 'auto';
+const slotKey = () => S.prac ? 'practice' : S.mode === 'campaign' ? (G && G.biz ? 'biz' : 'camp') : 'auto';
 const rnd = (a, b) => a + (b - a) * Math.random(), pickOf = a => a[Math.floor(Math.random() * a.length)], round2 = v => { const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1)) - 1); return Math.round(v / p) * p; };
 const nowD = () => G.day + G.hrs / 24;
 /* ---------- the calendar ---------- */
