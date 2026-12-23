@@ -126,7 +126,7 @@ const MISSIONS = [
 let G = null;
 const LIVE = { inc: 0, out: 0, rate: {}, cov: 0, by: [0, 0, 0, 0, 0], top: 0, tel: 0, rad: 0, wire: 0, subs: 0, labs: 0 };
 const newG = () => ({ cash: 600, done: {}, cur: null, pr: 0, queue: [], mi: 0, n: { chop: 0, flour: 0 }, sold: {}, co: {}, hq: 0, deals: {}, hs: [0, 0, 0, 0, 0], made: [0, 0, 0, 0, 0], tariff: 100, dev: { n: 'Falcon One', gen: 2, scr: 1, bat: 1, cam: 1, price: 220 }, day: 1, hrs: 0, mega: {}, dis: 0, won: false });
-const packGame = () => { const { cash, done, cur, pr, queue, mi, n, sold, co, hq, deals, hs, made, tariff, dev, day, hrs, mega, dis, won } = G; return { biz: G.biz, cash: Math.round(cash), done, cur, pr, queue, mi, n, sold, co, hq, deals, hs, made, tariff, dev, day, hrs, mega, dis, won }; };
+const packGame = () => { const { cash, done, cur, pr, queue, mi, n, sold, co, hq, deals, hs, made, tariff, dev, day, hrs, mega, dis, won } = G; return { biz: G.biz, sg: G.sg, cash: Math.round(cash), done, cur, pr, queue, mi, n, sold, co, hq, deals, hs, made, tariff, dev, day, hrs, mega, dis, won }; };
 function unpackGame(g) {
   if (S.mode !== 'campaign') { G = null; return; }
   const d = newG(), num = (v, f) => typeof v === 'number' && isFinite(v) ? v : f, o = g && typeof g === 'object' ? g : {};
@@ -136,7 +136,7 @@ function unpackGame(g) {
   for (const k of ['hs', 'made']) if (Array.isArray(o[k])) d[k] = d[k].map((v, i) => num(o[k][i], 0));
   for (const q of ['p', 't', 'd']) if (o.co && typeof o.co[q] === 'string') d.co[q] = o.co[q].slice(0, 26);
   if (o.dev) for (const k in d.dev) if (typeof o.dev[k] === typeof d.dev[k]) d.dev[k] = k === 'n' ? o.dev.n.slice(0, 22) : num(o.dev[k], d.dev[k]);
-  d.cur = tech(o.cur) ? o.cur : null; d.queue = (Array.isArray(o.queue) ? o.queue : []).filter(tech); if (o.biz && o.biz.v === 1 && Array.isArray(o.biz.con) && Array.isArray(o.biz.ep)) d.biz = o.biz; d.won = !!o.won; d.mi = clamp(Math.floor(d.mi), 0, MISSIONS.length); d.hq = clamp(Math.floor(d.hq), 0, 5); G = d;
+  d.cur = tech(o.cur) ? o.cur : null; d.queue = (Array.isArray(o.queue) ? o.queue : []).filter(tech); if (o.biz && o.biz.v === 1 && Array.isArray(o.biz.con) && Array.isArray(o.biz.ep)) d.biz = o.biz; d.sg = o.sg && typeof o.sg === 'object' ? { ...o.sg } : {}; d.won = !!o.won; d.mi = clamp(Math.floor(d.mi), 0, MISSIONS.length); d.hq = clamp(Math.floor(d.hq), 0, 5); G = d;
 }
 function classicTowns(ks) { TOWNS.forEach(([, x, k], i) => { const c = addComp('town', x, +(ground(x + 6) - 7).toFixed(1)); c.p.k = ks && ks[i] || k; c.s.tn = i; }); }
 function newCampaign(km = 0, seed = 1) {
@@ -200,14 +200,14 @@ function economy(d) {
   for (const c of S.comps) if (c.t === 'station' && !c.s.broken && c.s.trk) for (const i of c.s.trk) { const t = S.comps.find(q => q.s.tn === i); if (t) pay('Train tickets', (G.biz ? popOf(t) * 45 * Math.max(.05, eraF()) : t.p.k * 45) * d); }
   L.tel = 0; const ex = S.comps.filter(c => c.t === 'exch' && c.s.on && !c.s.broken), dc = S.comps.filter(c => c.t === 'dcenter' && c.s.ok), rex = new Set(ex.flatMap(c => COM.adj && COM.adj.has(c) ? [...reach(c).keys()] : [])), rdc = new Set(dc.flatMap(c => COM.adj && COM.adj.has(c) ? [...reach(c).keys()] : []));
   L.rad = 0; L.cov = 0; L.by = [0, 0, 0, 0, 0]; L.top = 0; L.subs = 0; L.towns = [];
-  const RT = S.comps.filter(c => c.t === 'radio' && c.s.on && !c.s.broken), CT = S.comps.filter(c => c.t === 'cell' && c.s.on && !c.s.broken), tot = T.reduce((s, c) => s + c.p.k * 1000, 0);
+  const RT = S.comps.filter(c => c.t === 'radio' && c.s.on && !c.s.broken), CT = S.comps.filter(c => c.t === 'cell' && c.s.on && !c.s.broken).concat(typeof shipTx === 'function' ? shipTx().filter(t => COM.adj && COM.adj.has(t)) : []), tot = T.reduce((s, c) => s + c.p.k * 1000, 0);
   for (const c of T) {
     const pop = c.p.k * 1000, I = { c, gens: [0, 0, 0, 0, 0], part: [1, 1, 1, 1, 1], fix: '', sub: 0 }, xs = coverPts(c), CN = big() ? CT.filter(t => Math.abs(t.x - xs[0]) < 14000 || Math.abs(t.x - xs[xs.length - 1]) < 14000) : CT; L.towns.push(I); const tco = G.co.t ? 1 : 0;
     if (rex.has(c)) { L.tel++; if (!G.biz) pay('Phone lines', pop * 1.1 * tco * d + 6000 * tco * d); I.fix = 'phone lines'; } if (rdc.has(c)) { if (!G.biz) pay('Broadband', pop * .35 * 9 * tco * d); I.fix = 'fibre broadband'; }
     const hear1 = t => { const r = { t: 'phone', x: c.x + 5.5, y: ground(c.x + 6) - 2, p: { gen: '5G' } }; return t.t === 'cell' ? null : rxPower(t, { ...r, t: 'rset' }, t.p.mhz); };
     if (RT.some(t => { const q = hear1(t); return q.dbm - noise(.01) - (t.p.mhz < 30 ? 35 : 0) > 3; })) { L.rad++; pay('Radio adverts', (G.biz ? (2000 + popOf(c) * 40) * eraF() : 8000 + pop * .5) * tco * d); I.radio = true; }
     for (let g = 0; g < 5; g++) { const gen = GENS[g], net = CN.filter(t => t.p.gen === gen && (g < 2 ? rex.has(t) || rdc.has(t) : rdc.has(t))); if (!net.length) continue; let hit = 0, top = 0; for (const x of xs) { const b = hearOf({ t: 'phone', x, y: ground(x + .5) - 2, p: { gen } }, net, CN); if (b && b.bars) { hit++; top = Math.max(top, b.mbps); } } if (hit / xs.length > .2) { I.gens[g] = top; I.part[g] = hit / xs.length; } }
-    if (G.biz) { const mx = cityOf(c), m0 = mx ? (mx.a + mx.b) / 2 : c.x + 6, hw = mx ? (mx.b - mx.a) / 2 + 600 : 900; I.near = CT.filter(t => Math.abs(t.x - m0) < hw && (rdc.has(t) || (genI(t.p.gen) < 2 && rex.has(t)))); }
+    if (G.biz) { const mx = cityOf(c), m0 = mx ? (mx.a + mx.b) / 2 : c.x + 6, hw = mx ? (mx.b - mx.a) / 2 + 600 : 900; I.near = CT.filter(t => Math.abs(t.x - m0) < (t.sky ? 2e4 : hw) && (rdc.has(t) || (genI(t.p.gen) < 2 && rex.has(t)))); }
     let left = 0; if (!G.biz) for (let g = 4; g >= 0; g--) { const share = Math.max(0, G.hs[g] - (g < 4 ? G.hs[g + 1] : 0)); if (!share) continue; let u = g; while (u >= 0 && !I.gens[u]) u--; if (u >= 0) { const n = pop * share * I.part[u]; I.sub += n; pay('Mobile', n * ARPU[u] * tco * d); } else left += pop * share; }
     I.best = I.gens.reduce((m, v, g) => v ? g : m, -1); if (I.best >= 0) { L.cov++; L.by[I.best]++; L.top = Math.max(L.top, ...I.gens); } if (!G.biz) L.subs += I.sub;
     if (S.leo >= LEO0 && !S.flare) { const n = pop * (I.best < 0 ? .4 : .08) * Math.min(1, S.leo / LEO1); pay('Low-orbit internet', n * 9 * tco * d); I.leo = n; }

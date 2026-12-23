@@ -27,7 +27,8 @@ function shortwave(f, d, wet) {
 const gainOf = t => (isData(t).g || 0) + (t.t === 'cell' && t.p.gen === '5G' && t.p.mhz >= 2300 ? 8 : 0); // 5G on high bands uses many small aerials to aim its beam
 function rxPower(t, r, f) {
   const xa = t.x + PARTS[t.t].w / 2, xb = r.x + PARTS[r.t].w / 2, d = kmOf(xa, xb), D = isData(t), R = isData(r), mo = moonAt(xb), hor = horizon(altOf(t), altOf(r)) * (mo ? .45 : 1); let L, why = 'clear path', sky = false; if (d > 3e5) return { dbm: -400, d, hor, why: 'on another world. Only big dishes reach that far', sky };
-  if (mo) { L = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(d); if (d > hor) { L += Math.min(90, (d / hor - 1) * 70 + 8); why = 'below the horizon. The Moon has no upper air to bounce radio back'; } }
+  if (t.sky) { const sl = Math.hypot(d, t.h); L = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(sl) + (big() && cityAt(xb) ? 9 : 0); if (d > hor) L += 90; why = d > hor ? 'below the horizon' : 'straight down from an airship ' + Math.round(t.h) + ' km up'; }
+  else if (mo) { L = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(d); if (d > hor) { L += Math.min(90, (d / hor - 1) * 70 + 8); why = 'below the horizon. The Moon has no upper air to bounce radio back'; } }
   else if (f < 30) { const w = shortwave(f, d, seaLen(xa, xb) > Math.abs(xb - xa) * .6); L = w.L; why = w.why; sky = !!w.sky; }
   else {
     const town = big() && !!cityAt(xb); L = fade(f, d, hgt(t), town); if (town) why = 'through the city';
@@ -55,7 +56,7 @@ const noise = bw => -174 + 10 * Math.log10(bw * 1e6) + 7;
 function commsTick(dt) {
   for (const p of COM.pk) p.t += dt * p.v; COM.pk = COM.pk.filter(p => { if (p.t >= p.len) { p.done && p.done(); return false; } return true; });
   COM.acc += dt; if (COM.acc < .5) return; COM.acc = 0;
-  const N = COM.nodes, adj = new Map(N.map(c => [c, []])); COM.radio = [];
+  const SH = typeof shipTx === 'function' ? shipTx() : [], N = COM.nodes, adj = new Map(N.concat(SH).map(c => [c, []])); COM.radio = [];
   const up = c => c.s.on && !c.s.broken && !(S.flare && (isData(c).sat || isData(c).leo));
   for (const l of S.links) if (l.k === 'data' && !l.burst) {
     const a = byId(l.a), b = byId(l.b), old = PARTS[a.t].data.old || PARTS[b.t].data.old, mx = (l.path[0][0] + l.path[l.path.length - 1][0]) / 2;
@@ -64,17 +65,19 @@ function commsTick(dt) {
     else { const J = isJoin(a) || isJoin(b), H = (isHaul(a) || isJoin(a)) && (isHaul(b) || isJoin(b)); l.db = .2 * l.km + 1; l.rep = H ? Math.floor(l.km / OPTIC) : 0; if (l.rep) l.db = .2 * OPTIC + 1; l.ok = l.km <= OPTIC || H; l.short = !l.ok; /* long cables between big stations carry an amplifier every 80 km */ l.mbps = 2e7; }
     l.live = l.ok && up(a) && up(b); if (l.live) { const o = { l, km: l.km, ms: l.km / 204, mbps: l.mbps }; adj.get(a).push([b, o]); adj.get(b).push([a, o]); }
   }
-  const T = COM.T = N.filter(c => isData(c).tx && up(c));
+  const T = COM.T = N.filter(c => isData(c).tx && up(c)).concat(SH);
   for (const r of N) if (isData(r).rx) { const x = r.s.rx = hear(r, T); if (x && x.bars) { COM.radio.push({ a: x.t, b: r, q: clamp(x.sinr / 30, .1, 1), gen: x.gen, sky: x.sky }); const o = { r: true, ms: x.gen ? { '1G': 300, '2G': 250, '3G': 60, '4G': 25, '5G': 5 }[x.gen] : 8, mbps: x.mbps }; adj.get(x.t).push([r, o]); if (r.t === 'phone') adj.get(r).push([x.t, o]); } }
   // towers pass calls to their nearest neighbours by microwave dish, if they can see each other
-  COM.mw = []; const M = T.filter(c => c.t === 'cell').sort((a, b) => a.x - b.x), had = new Set();
+  COM.mw = []; const M = T.filter(c => c.t === 'cell' && !c.sky).sort((a, b) => a.x - b.x), had = new Set();
   for (const a of M) { let n = 0; for (const b of M.filter(b => b !== a && kmOf(a.x, b.x) <= DISH).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x)).slice(0, 6)) { if (n >= 2) break; if (!canSee(a, b)) continue; n++; const k = Math.min(a.id, b.id) + '.' + Math.max(a.id, b.id); if (had.has(k)) continue; had.add(k); const d = kmOf(a.x, b.x), o = { mw: true, ms: .1 + d / 300, mbps: d < 15 ? 2000 : d < 30 ? 1000 : 400 }; adj.get(a).push([b, o]); adj.get(b).push([a, o]); COM.mw.push({ a, b, d }); } }
   // low-orbit dishes meet in the constellation overhead
   const leo = S.leo >= LEO0 ? N.filter(c => isData(c).leo && up(c)) : []; COM.leos = leo;
   for (let i = 0; i < leo.length; i++) for (let j = i + 1; j < leo.length; j++) { const o = { sat: true, leo: true, ms: 12 + kmOf(leo[i].x, leo[j].x) / 300, mbps: 220 }; adj.get(leo[i]).push([leo[j], o]); adj.get(leo[j]).push([leo[i], o]); }
   const sats = N.filter(c => isData(c).sat && up(c)); COM.sats = sats;
   for (let i = 0; i < sats.length; i++) for (let j = i + 1; j < sats.length; j++) { const ma = moonAt(sats[i].x), mb = moonAt(sats[j].x); if (ma && mb && !skyN('lun')) continue; const o = { sat: true, ms: ma !== mb ? 1282 : ma ? 12 : 240, mbps: ma !== mb ? 600 : 150 }; adj.get(sats[i]).push([sats[j], o]); adj.get(sats[j]).push([sats[i], o]); }
+  for (const s of SH) { let b = null; for (const c of N) if ((c.t === 'cell' || c.t === 'sat' || c.t === 'dcenter') && up(c) && !moonAt(c.x) && shipDown(s, c.x)) { const o = { mw: true, ms: .5, mbps: 1000 }; adj.get(s).push([c, o]); adj.get(c).push([s, o]); } }
   COM.adj = adj;
+  for (const s of SH) { const m = reach(s); let dc = null; for (const [o, v] of m) if (o !== s && isData(o).term && isData(o).net && (!dc || v.ms < dc.ms)) dc = v; s.s.net = { terms: 0, dc, far: null }; }
   for (const c of N) { c.s.net = null; if (!up(c)) continue; const m = reach(c); let terms = 0, dc = null, far = null; for (const [o, v] of m) if (o !== c && isData(o).term) { terms++; if (isData(o).net && (!dc || v.ms < dc.ms)) dc = v; const d = Math.abs(o.x - c.x); if (!far || d > far.d) far = { c: o, d, ...v }; } c.s.net = { terms, dc, far }; }
 }
 // what a receiver hears best: the fastest usable mast it supports
@@ -96,7 +99,7 @@ function reach(c) { // Dijkstra on delay
   while (q.length) { q.sort((a, b) => D.get(a).ms - D.get(b).ms); const a = q.shift(); if (fin.has(a)) continue; fin.add(a); const da = D.get(a); for (const [b, o] of COM.adj.get(a) || []) { const J = isJoin(a), raw = (J ? da.raw : 0) + (o.km || 0), h = J ? da.h : isHaul(a); if (o.l && !o.l.old && raw > OPTIC && !(h && (isHaul(b) || isJoin(b)))) continue; const ms = da.ms + o.ms + .1; if (!D.has(b) || ms < D.get(b).ms) { D.set(b, { ms, mbps: Math.min(da.mbps, o.mbps), via: [a, o], raw, h }); q.push(b); } } }
   return D;
 }
-const mid = c => [c.x + PARTS[c.t].w / 2, c.y + (isData(c).ant !== undefined ? isData(c).ant + .3 : PARTS[c.t].h / 2)];
+const mid = c => c.sky && typeof Yof === 'function' ? [c.x + 1.5, Yof(c.h)] : [c.x + PARTS[c.t].w / 2, c.y + (isData(c).ant !== undefined ? isData(c).ant + .3 : PARTS[c.t].h / 2)];
 const msText = v => v < 1 ? 'under 1 ms' : v.toFixed(v < 10 ? 1 : 0) + ' ms';
 function sendFrom(c, done) { // animate a message to the farthest place it can reach
   if (!COM.adj || !c.s.net || !c.s.net.far) return null;

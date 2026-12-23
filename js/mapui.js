@@ -1,6 +1,6 @@
 // The world map, the strip along the top, and the screen where you choose how big the world is.
 'use strict';
-const zmin = () => big() ? .12 : 2;
+const zmin = () => U.moon ? 2 : big() ? .12 : .2;
 const goTo = (x, z) => { cam.x = x; cam.z = clamp(z || cam.z, zmin(), 90); cam.y = clamp(Math.min(ground(x), waterAt(x) === null ? 1e9 : waterAt(x)) - CH / cam.z * .16, -170, 60); if (big() && Math.abs(cam.x) > 3000) slide(Math.round(cam.x / 64) * 64); $('sky').hidden = true; };
 const MAPB = { c: document.createElement('canvas'), k: '' };
 function mapBase(w, h) { // land and sea in outline, redrawn only when the world or size changes

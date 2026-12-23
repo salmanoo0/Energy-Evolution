@@ -203,7 +203,7 @@ function bizTown(c, I, d, dcOk) { // who the people of this town buy from
   pay('Mobile', w.nm * Z.plan / 30 * d); LIVE.subs += w.nm; if (I.fix) pay(I.fix === 'phone lines' ? 'Phone lines' : 'Broadband', pop * .3 * Math.max(w.st, aw * .12) * (I.fix === 'phone lines' ? 12 : 32) * Math.max(.05, eraF()) / 30 * d);
   w.aw = clamp(w.aw + d * (.03 * (w.sp + w.st) * (1 - w.aw) - .008 * w.aw), .01, 1);
 }
-function towerCap(I) { let s = 0; for (const t of I.near || []) s += CAPN[genI(t.p.gen)]; return s; }
+function towerCap(I) { let s = 0; for (const t of I.near || []) s += CAPN[genI(t.p.gen)] * (t.sky ? .4 : 1); return s; }
 const custOf = k => { const Z = G.biz, r = Z.riv[k], D = RIV[k]; return townsB().reduce((s, c) => { const w = TWN(c.s.tn), tot = active(D.s).reduce((q, j) => q + (Z.riv[j].cov[c.s.tn] || 0) * Math.exp(3 * Z.riv[j].q - 2 * (Z.riv[j].pr - 1)), 0) || 1; return s + popOf(c) * 1000 * (1 - (D.s === 'p' ? w.sp : D.s === 't' ? w.st : 0)) * (r.cov[c.s.tn] || 0) * Math.exp(3 * r.q - 2 * (r.pr - 1)) / tot * .85; }, 0); };
 function rivalsDay() {
   const Z = G.biz, a = ageOf(), f = eraF(); for (const k in RIV) { const r = Z.riv[k], D = RIV[k]; if (r.sold) continue; if (!r.on) { if ((D.s === 'p' && a >= 3) || (D.s === 't' && a >= 6) || (D.s === 'g' && a >= 2)) { r.on = true; news(`A new rival appears: ${D.n}. ${D.about}`, 1); for (const c of townsB()) if (Math.random() < .5) r.cov[c.s.tn] = rnd(.2, .6); } else continue; }
