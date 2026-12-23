@@ -35,7 +35,7 @@ const SND = (() => {
         if (['wheel', 'faucet', 'fountain', 'hturb', 'ctower'].includes(c.t)) wa += n * clamp((c.w || 0) * .4 + (s.q || 0) * 8 + (s.jet || 0) / 40); if (['boiler', 'hboiler', 'smelter', 'kiln'].includes(c.t)) fi += n * (s.fire || (s.fu > 0 || s.busy ? .5 : 0));
         if (c.t === 'sengine' && c.w > .4) { const k = Math.floor((c.a || 0) / Math.PI); if (k !== c._ch) { c._ch = k; this.hit('chuff', c.x); } } if (c.t === 'hammer' && s.hit !== c._ht) { c._ht = s.hit; this.hit('clank', c.x); } }
       for (const l of S.links) if (l.burst && S.t - l.boom < 8 && FL.includes(l.k)) st += nearby(l.path ? l.path[0][0] : 0) * .7;
-      wa += nearby(92) * .25 + (cam.x > 195 && cam.x < 380 ? .35 : 0); const W2 = S.env.wind, r = DIS.cur && (DIS.cur.d.id === 'storm' || DIS.cur.d.id === 'gale');
+      wa += nearby(92 - OX) * .25 + ((big() ? waterAt(cam.x) === 0 : cam.x > 195 && cam.x < 380) ? .35 : 0); const W2 = S.env.wind, r = DIS.cur && (DIS.cur.d.id === 'storm' || DIS.cur.d.id === 'gale');
       set('hum', Math.min(.075, hum * .035)); set('whine', Math.min(.05, wh * .022), wh ? clamp(wf / wh * 2.4, 60, 1400) : 200); set('steam', Math.min(.3, st * .2)); set('water', Math.min(.3, wa * .16)); set('wind', clamp((W2 - 3) / 30) ** 1.5 * .55 + .012); set('rain', r ? .13 : 0); set('fire', Math.min(.4, fi * .22));
     }
   };

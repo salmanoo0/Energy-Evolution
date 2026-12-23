@@ -35,14 +35,14 @@ function placeGhost() {
 /* ---------- the bar that says what your finger can do ---------- */
 function act() {
   const A = $('act'); if (!A) return; let h = '', chip = false; const sheet = isM() && !$('side').classList.contains('shut') && !isL(), c = view.sel, l = view.selLink, B = (k, n, go) => `<button class="b${go ? ' go' : ''}" data-act="${k}">${n}</button>`;
-  if (fingers() || isM()) {
+  if (fingers() || isM() || (big() && view.link && view.link.armed)) {
     if (U.tool) h = `<b>${esc(PARTS[U.tool].n)}${camp() ? ', ' + usd(costOf(U.tool)) : ''}</b><p>Drag it into place, or tap where it should go.</p><div class="row">${B('cancel', 'Cancel')}${B('flipg', 'Flip')}${B('place', 'Place it', 1)}</div>`;
-    else if (view.link && view.link.armed) h = `<b>Connect ${NAMEK[view.link.k]}</b><p>Tap another connection of the same colour, or an empty spot to make a corner.</p><div class="row">${B('unlink', 'Cancel')}</div>`;
+    else if (view.link && view.link.armed) h = `<b>Connect ${NAMEK[view.link.k]}</b><p>${big() && (view.link.k === 'elec' || view.link.k === 'data') ? 'Travel as far as you like, then pick the other end. It must be the same colour.' : 'Tap another connection of the same colour, or an empty spot to make a corner.'}</p><div class="row">${B('unlink', 'Cancel')}${big() ? B('map', 'Travel with the map', 1) : ''}</div>`;
     else if (sheet) h = '';
     else if (c || l) {
       let r = null; try { r = c ? (c.n && PARTS[c.t].rd && !c.s.broken ? PARTS[c.t].rd(c)[0] : null) : l.path && linkRd(l)[0]; } catch (_) {}
-      const bad = c ? c.s.broken || c.s.trip || c.s.scram : l.burst, own = !(c && camp() && locked(c)), lone = c && PARTS[c.t].ports.length && !S.links.some(q => q.a === c.id || q.b === c.id);
-      h = `<b>${esc(c ? PARTS[c.t].n : linkName(l))}</b><p>${bad ? 'It has stopped working.' : lone ? 'Tap one of its coloured dots, then a matching dot on another part.' : r ? esc(r[0]) + ': ' + esc(String(r[1])) : ''}</p><div class="row">${bad ? B('fix', 'Repair', 1) : ''}${isM() ? B('info', 'Details', !bad) : ''}${c && own ? B('flip', 'Flip') + B('dup', 'Copy') : ''}${own ? B('del', 'Remove') : ''}</div>`;
+      const bad = c ? c.s.broken || c.s.trip || c.s.scram : l.burst, own = !(c && fixed(c)), lone = c && PARTS[c.t].ports.length && !S.links.some(q => q.a === c.id || q.b === c.id);
+      h = `<b>${esc(c ? cityOf(c) ? townName(c) : PARTS[c.t].n : linkName(l))}</b><p>${bad ? 'It has stopped working.' : lone ? 'Tap one of its coloured dots, then a matching dot on another part.' : r ? esc(r[0]) + ': ' + esc(String(r[1])) : ''}</p><div class="row">${bad ? B('fix', 'Repair', 1) : ''}${isM() ? B('info', 'Details', !bad) : ''}${c && own ? B('flip', 'Flip') + B('dup', 'Copy') : ''}${own ? B('del', 'Remove') : ''}</div>`;
     } else if (isM() && camp() && MISSIONS[G.mi] && $('pal').classList.contains('shut') && $('side').classList.contains('shut')) { chip = true; h = `<button data-act="mission"><small>Mission ${G.mi + 1} of ${MISSIONS.length}</small>${esc(MISSIONS[G.mi].n)}</button>`; }
   }
   if (A._h !== h) { A.innerHTML = h; A._h = h; } A.hidden = !h; A.classList.toggle('chip', chip);
@@ -51,7 +51,7 @@ function act() {
 }
 $('act').onclick = e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
-  if (a === 'cancel') setTool(null); if (a === 'place') placeGhost(); if (a === 'flipg') view.ghost.f = !view.ghost.f; if (a === 'unlink') view.link = null;
+  if (a === 'cancel') setTool(null); if (a === 'place') placeGhost(); if (a === 'flipg') view.ghost.f = !view.ghost.f; if (a === 'unlink') view.link = null; if (a === 'map') return mapDlg();
   if (a === 'flip') flip(); if (a === 'dup') dup(); if (a === 'del') del(); if (a === 'info') openSide('part'); if (a === 'mission') openSide('story');
   if (a === 'fix') { if (view.sel) repair(view.sel); else { view.selLink.burst = false; view.selLink.hot = 0; S.dirty = true; } }
   act();
@@ -61,7 +61,7 @@ $('mb').onclick = e => {
   if (i === 'm-build') { sd.classList.add('shut'); setTool(null); view.link = null; pl.classList.toggle('shut'); if (!pl.classList.contains('shut')) { view.sel = view.selLink = null; } }
   if (i === 'm-info') { if (sd.classList.contains('shut')) openSide(['co', 'report', 'air'].includes(U.tab) ? U.tab : 'story'); else sd.classList.add('shut'); }
   if (i === 'm-speed') setSpeed({ 0: 1, 1: 4, 4: 12, 12: 0 }[S.speed]);
-  if (i === 'm-more') { const d = $('dlg'); d.className = 'big'; const b = (id, n) => `<button class="b" data-go="${id}">${n}</button>`; d.innerHTML = `<h2>More</h2><div class="more">${camp() ? '' : b('undo', 'Undo') + b('redo', 'Redo')}${b('wx', 'Weather and rules')}${b('snd', SND.on ? 'Turn sound off' : 'Turn sound on')}${b('share', 'Share')}${b('files', 'Saves')}${b('help', 'Help')}${b('home', 'Main menu')}${document.fullscreenEnabled ? b('full', 'Full screen') : ''}<button class="b" data-x>Close</button></div>`; d.showModal(); }
+  if (i === 'm-more') { const d = $('dlg'); d.className = 'big'; const b = (id, n) => `<button class="b" data-go="${id}">${n}</button>`; d.innerHTML = `<h2>More</h2><div class="more">${camp() ? '' : b('undo', 'Undo') + b('redo', 'Redo')}${big() ? b('map', 'Map') : ''}${b('world', 'World size')}${b('wx', 'Weather and rules')}${b('snd', SND.on ? 'Turn sound off' : 'Turn sound on')}${b('share', 'Share')}${b('files', 'Saves')}${b('help', 'Help')}${b('home', 'Main menu')}${document.fullscreenEnabled ? b('full', 'Full screen') : ''}<button class="b" data-x>Close</button></div>`; d.showModal(); }
   act();
 };
 $('shut').addEventListener('click', () => setTimeout(act)); addEventListener('orientationchange', () => setTimeout(sizeCv, 250));
@@ -70,4 +70,4 @@ document.addEventListener('gesturestart', e => e.preventDefault()); // stops Saf
 /* ---------- be kind to phones ---------- */
 let slowN = 0, seen = 0; // drop the drawing resolution if frames keep arriving late
 function tune(dt) { if (dt <= 0 || dt >= .1) return; seen++; if (dt > .03) slowN++; if (seen >= 90) { if (slowN > 55 && DPR > 1 && fingers()) { U.maxD = Math.max(1, DPR - .5); sizeCv(); } seen = slowN = 0; } }
-document.addEventListener('visibilitychange', () => { SND.sleep(document.hidden); if (document.hidden && cv && cv._r) store.set(S.mode === 'campaign' ? 'camp' : 'auto', pack()); });
+document.addEventListener('visibilitychange', () => { SND.sleep(document.hidden); if (document.hidden && cv && cv._r) store.set(S.mode === 'campaign' ? 'camp' : 'auto', packV()); });

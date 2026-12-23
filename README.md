@@ -13,6 +13,14 @@ A browser game about how people learned to make energy and talk over distance, f
 
 It works on phones and tablets as well as computers. On a phone, open the link and choose "Add to Home Screen" in the browser menu to play it full screen.
 
+## World size
+
+Pick a size before you start, or press **World** at any time: the original 3 km valley, or a generated world of 25, 100, 500, 2,000 or 5,000 km. Every map has a number, so friends can play the same one.
+
+![A generated city at night](city.jpg)
+
+Cities in generated worlds are real size, up to 21 km across and 2 million people, with homes, hospitals, schools, factories, airports and more. They use your electricity, water, data and goods. Freight yards deliver by lorry and ship.
+
 ## What is simulated
 
 - **Water:** pressure from height, pipe friction (Darcy–Weisbach), pumps, and suction that fails past about 10 m
@@ -26,7 +34,7 @@ Some things are simplified so the game stays playable. The Help button in the ga
 
 There is nothing to install or build. Download the files and serve the folder, for example with `python3 -m http.server`, then open `http://localhost:8000`.
 
-It is plain JavaScript drawn on a canvas, with no libraries. The physics is in `js/sim.js` and `js/parts.js`, and the campaign is in `js/game.js`.
+It is plain JavaScript drawn on a canvas, with no libraries. The physics is in `js/sim.js` and `js/parts.js`, the campaign is in `js/game.js`, and the world generator is in `js/world.js`.
 
 ## Credits
 

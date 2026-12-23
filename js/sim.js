@@ -12,20 +12,20 @@ const hfg = T => 2257e3 * Math.pow(clamp((647 - T) / 274, .01, 2), .38); // J/kg
 const expand = (P1, P2, T) => P1 <= P2 ? 0 : 2050 * T * (1 - Math.pow(P2 / P1, .2308)); // J/kg, ideal
 
 /* ---------- terrain ---------- */
-const TP = [[-40,-47],[0,-44],[8,-41],[15,-30],[30,-27],[41,-30],[46,-37.4],[51,-37],[62,-26],[74,-16],[83,-9],[87,-7.4],[89.5,-3.6],[96.5,-3.6],[99,-6.6],[101,-8],[188,-8],[196,-3],[204,1],[214,8],[230,16],[250,20],[262,15],[276,19],[288,9],[296,0],[300,-4],[304,-5],[345,-5],[352,-1],[357,6],[368,6],[374,-2],[380,-7],[482,-7],[492,-16],[520,-30],[560,-34]];
+let OX = 0; // how far the world has been slid, see world.js
+let TP = [[-40,-47],[0,-44],[8,-41],[15,-30],[30,-27],[41,-30],[46,-37.4],[51,-37],[62,-26],[74,-16],[83,-9],[87,-7.4],[89.5,-3.6],[96.5,-3.6],[99,-6.6],[101,-8],[188,-8],[196,-3],[204,1],[214,8],[230,16],[250,20],[262,15],[276,19],[288,9],[296,0],[300,-4],[304,-5],[345,-5],[352,-1],[357,6],[368,6],[374,-2],[380,-7],[482,-7],[492,-16],[520,-30],[560,-34]];
 const WORLD = { x0: -30, x1: 510, y0: -90, y1: 40 };
 function ground(x) {
-  if (x <= TP[0][0]) return TP[0][1];
-  for (let i = 1; i < TP.length; i++) if (x <= TP[i][0]) {
-    const a = TP[i - 1], b = TP[i], t = (x - a[0]) / (b[0] - a[0]);
-    const rough = Math.abs(b[1] - a[1]) > 1.5 && !(x > 87 && x < 101) ? (Math.sin(x * 1.7) * .22 + Math.sin(x * .63 + 2) * .4) * Math.sin(t * Math.PI) : 0;
-    return lerp(a[1], b[1], t * t * (3 - 2 * t) * .5 + t * .5) + rough;
-  }
-  return TP[TP.length - 1][1];
+  let lo = 0, hi = TP.length - 1; if (x <= TP[0][0]) return TP[0][1]; if (x >= TP[hi][0]) return TP[hi][1];
+  while (hi - lo > 1) { const m = lo + hi >> 1; if (TP[m][0] < x) lo = m; else hi = m; }
+  const a = TP[lo], b = TP[hi], t = (x - a[0]) / (b[0] - a[0]), X = x + OX;
+  const rough = Math.abs(b[1] - a[1]) > 1.5 && !b[2] && !(X > 87 && X < 101) ? (Math.sin(X * 1.7) * .22 + Math.sin(X * .63 + 2) * .4) * Math.sin(t * Math.PI) : 0;
+  return lerp(a[1], b[1], t * t * (3 - 2 * t) * .5 + t * .5) + rough;
 }
 // surface level of open water at x, or null on dry land
 function waterAt(x) {
   const gy = ground(x);
+  if (big()) { const l = lakeAt(x); return l && gy > l.s ? l.s : null; }
   if (x > 8 && x < 47 && gy > -36.5) return -36.5;
   if (x > 86 && x < 101 && gy > -6) return -6;
   if (x > 190 && gy > 0) return 0;
@@ -86,7 +86,7 @@ function linkPath(l) {
 }
 const free = new Set(['*']);
 function route(k, p, dp, q, dq, pyl) {
-  const dx = q[0] - p[0], dy = q[1] - p[1], dist = Math.hypot(dx, dy);
+  const dx = q[0] - p[0], dy = q[1] - p[1], dist = Math.hypot(dx, dy), fr = isFar(k, dx, pyl); if (fr) return farRoute(p, q, fr === 'air');
   if (k === 'shaft') return [p, q];
   if (k === 'item') { const o = (r, d) => d === '*' ? r : [r[0] + DV[d][0] * .7, r[1] + DV[d][1] * .7]; return [p, o(p, dp), o(q, dq), q].filter((v, i, A) => !i || Math.abs(v[0] - A[i - 1][0]) + Math.abs(v[1] - A[i - 1][1]) > .01); }
   if (k === 'elec' && (pyl || dist <= 16)) {
@@ -141,11 +141,12 @@ function build() {
   for (const l of S.links) {
     const a = byId(l.a), b = byId(l.b);
     l.path = linkPath(l); l.cells = plen(l.path); l.long = l.k === 'data' ? l.cells > 10 : l.k === 'elec' && (l.cells > 17 || (a.t === 'pylon' && b.t === 'pylon')); l.e = null;
+    l.far = l.path.length > 5 ? isFar(l.k, l.path[l.path.length - 1][0] - l.path[0][0], a.t === 'pylon' && b.t === 'pylon') : null;
     if (l.burst) continue;
     if (l.k === 'elec') {
       // ohms: 16 mm2 copper, heavy bar, or 400 mm2 line counted at 1 km per square
-      const R = l.long ? l.cells * .07 : l.heavy ? l.cells * CELL * 4e-6 + 2e-6 : l.cells * CELL * 1.1e-3 + 2e-4;
-      l.e = { a: a.n[l.ap], b: b.n[l.bp], g: 1 / R, q: 0 }; l.R = R; l.amp = l.long ? 800 : l.heavy ? 45000 : 110;
+      const R = l.long && big() ? l.cells * CELL / 1000 * (l.heavy ? .0175 : .07) + 1e-3 : l.long ? l.cells * .07 : l.heavy ? l.cells * CELL * 4e-6 + 2e-6 : l.cells * CELL * 1.1e-3 + 2e-4;
+      l.e = { a: a.n[l.ap], b: b.n[l.bp], g: 1 / R, q: 0 }; l.R = R; l.amp = l.long ? big() && l.heavy ? 3200 : 800 : l.heavy ? 45000 : 110;
       N.edges.elec.push(l.e);
     } else if (FL.includes(l.k)) {
       const L = l.cells * CELL, Ar = Math.PI * l.dia * l.dia / 4, loss = .02 * L / l.dia + 1.5;
@@ -342,25 +343,26 @@ function step(dt) {
   if (S.test) { const T = S.test; T.h += h; T.want += REP.want * h; T.got += REP.got * h; T.gen += REP.gen * h; T.loss += REP.loss * h; T.co2 += REP.co2 * h; T.heat += REP.heat * h; }
   if (typeof itemsTick === 'function') itemsTick(dt);
   if (typeof commsTick === 'function') commsTick(dt);
-  if (typeof gameTick === 'function') gameTick(dt);
+  worldTick(dt); if (typeof gameTick === 'function') gameTick(dt);
 }
 
 /* ---------- save format ---------- */
-const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom'];
+const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs'];
 const keepS = c => { const o = {}; let n = 0; for (const k of KEEP) if (c.s[k] !== undefined && c.s[k] !== false) { o[k] = typeof c.s[k] === 'number' ? +c.s[k].toPrecision(6) : c.s[k]; n++; } return n ? o : 0; };
-const pack = share => ({ v: 2, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x, c.y, c.f ? 1 : 0, c.p].concat(share ? [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
+const pack = share => ({ v: 2, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
 function unpack(o, keep) {
   const st = keep ? new Map(S.comps.map(c => [c.id, c])) : new Map();
-  S.comps = []; S.links = []; S.map = new Map(); let m = 1; S.nextId = 1e9;
+  S.comps = []; S.links = []; S.map = new Map(); let m = 1; S.nextId = 1e9; setWorld(...okWorld(o.w)); if (!keep && typeof U !== 'undefined') U.v = Array.isArray(o.v) && o.v.length === 3 && o.v.every(Number.isFinite) ? o.v : null;
   S.mode = o.m === 'campaign' ? 'campaign' : 'sandbox'; S.leo = clamp(+o.leo || 0, 0, 2000);
   for (const [id, t, x, y, f, p, ks] of (o.c || []).slice(0, 1500)) {
     if (!Object.hasOwn(PARTS, t) || typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y) || !Number.isInteger(id)) continue;
-    const c = addComp(t, x, y, null, f); S.map.delete(c.id); c.id = id; S.map.set(id, c); m = Math.max(m, id);
-    for (const k in PARTS[t].p) if (p && p[k] !== undefined && typeof p[k] === typeof PARTS[t].p[k].v) { const q = PARTS[t].p[k]; if (q.opts ? q.opts.includes(p[k]) : typeof p[k] !== 'number' || isFinite(p[k])) c.p[k] = q.min !== undefined ? clamp(p[k], t === 'town' ? .05 : q.min, q.max) : p[k]; }
+    const c = addComp(t, x - OX, y, null, f); S.map.delete(c.id); c.id = id; S.map.set(id, c); m = Math.max(m, id);
+    for (const k in PARTS[t].p) if (p && p[k] !== undefined && typeof p[k] === typeof PARTS[t].p[k].v) { const q = PARTS[t].p[k]; if (q.opts ? q.opts.includes(p[k]) : typeof p[k] !== 'number' || isFinite(p[k])) c.p[k] = q.min !== undefined ? clamp(p[k], t === 'town' ? .05 : q.min, t === 'town' ? 5000 : q.max) : p[k]; }
     if (ks && typeof ks === 'object') for (const k of KEEP) if (ks[k] !== undefined) c.s[k] = ks[k];
+    if (c.s.tn !== undefined && !(Number.isInteger(c.s.tn) && c.s.tn >= 0 && c.s.tn < (big() ? WL.cities.length : 4))) delete c.s.tn;
     const old = st.get(id); if (old && old.t === t) { c.s = old.s; c.w = old.w; c.a = old.a; c.n = old.n; }
   }
-  S.nextId = m + 1;
+  S.nextId = m + 1; spawnTowns();
   for (const [k, a, ap, b, bp, dia, hv] of (o.l || []).slice(0, 3000)) {
     const A = byId(a), Bb = byId(b); if (!A || !Bb || !portOf(A, ap) || !portOf(Bb, bp)) continue;
     addLink(A, ap, Bb, bp, k === 'elec' ? { heavy: !!hv } : dia ? { dia: clamp(+dia, .05, 6) } : {});

@@ -8,7 +8,6 @@ const ITEMS = {
 };
 const DEPOSITS = [[103, 124, 'coal'], [128, 143, 'iron'], [162, 174, 'copper'], [189, 201, 'sand'], [303, 313, 'coal'], [334, 346, 'copper'], [384, 400, 'iron'], [404, 418, 'copper'], [422, 440, 'coal'], [468, 481, 'sand']].map(d => ({ x0: d[0], x1: d[1], t: d[2] }));
 const depAt = x => DEPOSITS.find(d => x >= d.x0 && x <= d.x1);
-const FOREST = () => typeof trees === 'undefined' ? null : trees;
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; if (o[k] <= 0) delete o[k]; };
 let onSell = null; // the campaign listens here
 
@@ -52,7 +51,7 @@ const BEAMS = digger(8), DRILL = digger(1.3, 1);
 
 Object.assign(PARTS, {
   lumber: { n: 'Lumber camp', cat: 'Industry', era: 0, w: 5, h: 3, ports: [IT('out', 5, 2.4, 'r', 'out')], desc: 'Fells trees within 16 squares and sends the logs down a belt. Trees grow back, slowly.', init: c => c.s.oq = {},
-    post(c, dt) { const s = c.s, F = FOREST(), m = c.x + 2.5; for (const t in s.oq) if (push(c, 'out', t)) { inc(s.oq, t, -1); break; } s.busy = (s.oq.log || 0) < 4; if (!s.busy) return; s.pr = (s.pr || 0) + dt / 6; if (s.pr < 1) return; s.pr = 0; if (F) { let b = null; for (const t of F) if (Math.abs(t.x - m) < 16 && !(t.cut > S.t) && (!b || Math.abs(t.x - m) < Math.abs(b.x - m))) b = t; s.none = !b; if (!b) return; b.cut = S.t + 80; b.fell = S.t; } inc(s.oq, 'log'); s.made = (s.made || 0) + 1; }, rd: c => [['Logs cut', c.s.made || 0], ['State', c.s.none ? 'no grown trees nearby' : c.s.busy ? 'felling' : 'output is blocked']] },
+    post(c, dt) { const s = c.s, m = c.x + 2.5, F = treeRange(m - 16, m + 16); for (const t in s.oq) if (push(c, 'out', t)) { inc(s.oq, t, -1); break; } s.busy = (s.oq.log || 0) < 4; if (!s.busy) return; s.pr = (s.pr || 0) + dt / 6; if (s.pr < 1) return; s.pr = 0; if (F) { let b = null; for (const t of F) if (Math.abs(t.x - m) < 16 && !(t.cut > S.t) && (!b || Math.abs(t.x - m) < Math.abs(b.x - m))) b = t; s.none = !b; if (!b) return; b.cut = S.t + 80; b.fell = S.t; } inc(s.oq, 'log'); s.made = (s.made || 0) + 1; }, rd: c => [['Logs cut', c.s.made || 0], ['State', c.s.none ? 'no grown trees nearby' : c.s.busy ? 'felling' : 'output is blocked']] },
   mine: { n: 'Mine shaft', cat: 'Industry', era: 0, w: 4, h: 5, ports: [IT('out', 4, 4.4, 'r', 'out'), SH('sh', 0, 1.2, 'l')], J: 400, desc: 'Must stand over a coloured seam. Miners dig by hand, or three times faster with a turning shaft to wind the cage.', ...BEAMS,
     tq(c, w) { return [-160 * w, 160, 400]; }, post(c, dt) { BEAMS.dig(c, dt, .8 + 2 * clamp((c.w || 0) / 4)); } },
   drill: { n: 'Electric drill', cat: 'Industry', era: 3, w: 4, h: 6, ports: [IT('out', 4, 5.2, 'r', 'out'), EL('e', 0, 5.2, 'l')], desc: 'Chews through rock six times faster than miners. Wants 300 kW at any voltage.', ...DRILL, ...eload(3e5), post(c, dt) { DRILL.dig(c, dt, vf(c)); eUse(c); } },

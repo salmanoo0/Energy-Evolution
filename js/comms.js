@@ -5,7 +5,7 @@ const GEN = { '1G': { bw: .03, max: .0024, mimo: 1, col: '200,190,170', when: 'v
 const GENS = Object.keys(GEN), genI = g => GENS.indexOf(g);
 const isData = c => PARTS[c.t].data;
 function buildComms() { COM.nodes = S.comps.filter(isData); COM.acc = 9; }
-const antY = c => c.y + (isData(c).ant || 0), kmOf = (x1, x2) => Math.max(.05, Math.abs(x1 - x2)); // squares
+const antY = c => c.y + (isData(c).ant || 0), kmOf = (x1, x2) => Math.max(.05, Math.abs(x1 - x2) * (big() ? .005 : 1)); // squares on the original map, true kilometres in big worlds
 const horizon = (h1, h2) => 4.12 * (Math.sqrt(Math.max(2, h1)) + Math.sqrt(Math.max(2, h2)));
 function hgt(c) { const x = c.x + PARTS[c.t].w / 2, g = Math.min(ground(x), 0); return Math.max(2, (g - antY(c)) * CELL); }
 const altOf = c => Math.max(2, -antY(c) * CELL);
@@ -15,7 +15,7 @@ function rxPower(t, r, f) {
   let L = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(d), why = 'clear path';
   if (f < 30) { if (S.flare) { L += 60; why = 'solar storm'; } else if (d > 40) { const night = sunH() < .1; L += f < 3 ? (night ? 12 : 55) : (night ? 8 : 18); why = night ? 'bouncing off the night sky' : 'daylight soaks up the bounce'; } }
   else {
-    L += 12 + Math.max(0, d - 2) * .55; // clutter
+    L += big() ? 12 + d * (1 + f / 600) : 12 + Math.max(0, d - 2) * .55; // clutter
     if (d > hor) { L += Math.min(80, (d / hor - 1) * 70 + 8); why = 'too far from the mast'; }
     const x0 = t.x + PARTS[t.t].w / 2, x1 = r.x + PARTS[r.t].w / 2, y0 = antY(t), y1 = antY(r); let blk = 0;
     for (let i = 1; i < 20; i++) { const u = i / 20, over = lerp(y0, y1, u) - ground(lerp(x0, x1, u)); if (over > .3) blk = Math.max(blk, over); }
@@ -32,9 +32,9 @@ function commsTick(dt) {
   const up = c => c.s.on && !c.s.broken && !(S.flare && (isData(c).sat || isData(c).leo));
   for (const l of S.links) if (l.k === 'data' && !l.burst) {
     const a = byId(l.a), b = byId(l.b), old = PARTS[a.t].data.old || PARTS[b.t].data.old, mx = (l.path[0][0] + l.path[l.path.length - 1][0]) / 2;
-    const sea = l.long && (waterAt(mx) === 0 || waterAt(l.path[l.path.length >> 1][0]) === 0); l.km = l.cells * CELL / 1000; l.sea = sea; l.old = !!old;
+    const sea = big() ? l.long && seaLen(l.path[0][0], l.path[l.path.length - 1][0]) > 60 : l.long && (waterAt(mx) === 0 || waterAt(l.path[l.path.length >> 1][0]) === 0); l.km = l.cells * CELL / 1000; l.sea = sea; l.old = !!old;
     if (old) { l.db = 0; l.ok = true; l.mbps = 5e-5 * Math.min(1, (200 / Math.max(l.km, 1)) ** 2); l.wpm = Math.min(40, 25 * Math.min(1, (300 / Math.max(l.km, 1)) ** 2) + 1); } // Kelvin's law of squares
-    else { l.db = .2 * l.km + 1; l.ok = l.db <= 26; l.mbps = 2e7; }
+    else { l.db = .2 * l.km + 1; l.rep = big() ? Math.floor(l.km / 80) : 0; if (l.rep) l.db = .2 * 80 + 1; l.ok = l.db <= 26; /* long cables carry an amplifier every 80 km */ l.mbps = 2e7; }
     l.live = l.ok && up(a) && up(b); if (l.live) { const o = { l, ms: l.km / 204, mbps: l.mbps }; adj.get(a).push([b, o]); adj.get(b).push([a, o]); }
   }
   const T = COM.T = N.filter(c => isData(c).tx && up(c));
@@ -80,7 +80,7 @@ function sendFrom(c, done) { // animate a message to the farthest place it can r
 const rate = m => m >= 1e6 ? (m / 1e6).toFixed(0) + ' Tbit/s' : m >= 1000 ? (m / 1000).toFixed(1) + ' Gbit/s' : m >= 1 ? m.toFixed(m > 20 ? 0 : 1) + ' Mbit/s' : m >= .001 ? (m * 1000).toFixed(0) + ' kbit/s' : (m * 1e6).toFixed(0) + ' bit/s';
 function commRd(c) {
   const r = [], x = c.s.rx, n = c.s.net, d = isData(c);
-  if (d.rx) { if (!x) r.push(['Signal', c.t === 'phone' ? 'no tower on the air' : 'nothing on ' + c.p.mhz + ' MHz']); else r.push(...(x.gen ? [['Network', x.gen]] : []), ['Signal', x.dbm.toFixed(0) + ' dBm, ' + (x.bars ? x.bars + ' of 5 bars' : 'lost')], ['Path', x.why], ['Distance', (x.d * CELL).toFixed(0) + ' m'], ['Signal over noise', x.sinr.toFixed(0) + ' dB'], ['Speed', x.bars ? rate(x.mbps) : 'none']); if (x && x.jam) r.push(['Interference', x.jam.toFixed(0) + ' dBm from another mast']); }
+  if (d.rx) { if (!x) r.push(['Signal', c.t === 'phone' ? 'no tower on the air' : 'nothing on ' + c.p.mhz + ' MHz']); else r.push(...(x.gen ? [['Network', x.gen]] : []), ['Signal', x.dbm.toFixed(0) + ' dBm, ' + (x.bars ? x.bars + ' of 5 bars' : 'lost')], ['Path', x.why], ['Distance', big() ? kmText(x.d * 200) : (x.d * CELL).toFixed(0) + ' m'], ['Signal over noise', x.sinr.toFixed(0) + ' dB'], ['Speed', x.bars ? rate(x.mbps) : 'none']); if (x && x.jam) r.push(['Interference', x.jam.toFixed(0) + ' dBm from another mast']); }
   if (n && d.term) r.push(['Can reach', n.terms ? n.terms + (n.terms > 1 ? ' places' : ' place') : 'nobody yet']);
   if (n && d.term && !d.net) { if (n.dc) r.push(['Internet', 'online, ' + (n.dc.ms * 2).toFixed(0) + ' ms round trip']); else if (!d.old && c.t !== 'rset') r.push(['Internet', 'no data centre in reach']); }
   return r;

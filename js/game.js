@@ -8,15 +8,18 @@ const ARPU = [3, 5, 10, 18, 30];
 
 /* ---------- inventions ---------- */
 const T_ = (id, age, n, cost, work, req, un, txt, fx) => ({ id, age, n, cost, work, req, un, txt, fx });
-const START = ['wend', 'wjoint', 'wheel', 'gear', 'millstone', 'lab', 'lumber', 'depot', 'ijoint'];
+const START = ['freight', 'wend', 'wjoint', 'wheel', 'gear', 'millstone', 'lab', 'lumber', 'depot', 'ijoint'];
 const TECH = [
   T_('plumb', 0, 'Aqueducts and taps', 300, 20, [], ['faucet', 'fountain', 'wtank', 'wvalve'], 'Rome moved water by slope alone. Height is free pressure.'),
   T_('sail', 0, 'Windmill', 500, 25, [], ['windmill', 'screw'], 'Power anywhere the wind blows, river or not.'),
   T_('forge', 0, 'Trip hammer', 400, 20, [], ['hammer'], 'A cam, a beam and a heavy head. Towns buy the tools it makes.'),
   T_('kiln', 0, 'Charcoal', 500, 25, [], ['kiln'], 'Wood baked without air burns hot enough to melt metal.'),
+  T_('farm', 0, 'Farming', 350, 20, [], ['farm'], 'Grain from your own fields. Cities eat a lot.'),
   T_('mine', 0, 'Mining', 900, 30, [], ['mine'], 'Coal, iron and copper lie under your plains in coloured seams.'),
   T_('smelt', 1, 'Smelting', 2500, 35, ['mine', 'kiln'], ['smelter', 'silo'], 'Iron bars and copper wire. Everything later is made of them.'),
   T_('steam', 1, 'Steam engine', 4000, 45, ['mine'], ['boiler', 'sengine', 'sjoint', 'spump', 'flywheel'], 'Coal becomes motion. Newcomen did it in 1712.'),
+  T_('glass', 1, 'Glassworks', 3000, 35, ['mine', 'kiln'], ['glass'], 'Sand and a very hot fire. Windows, bottles and lenses.'),
+  T_('food', 1, 'Food factory', 5000, 40, ['farm', 'steam'], ['foodfab'], 'Canned food keeps for years, so a city can grow far from its fields.'),
   T_('safe', 1, 'Safety valve', 1500, 25, ['steam'], ['safety', 'sgauge', 'wgauge', 'svalve', 'whistle'], 'Know your pressure, and have a way out for it.'),
   T_('crush', 1, 'Coal crusher', 3000, 35, ['steam'], ['crusher'], 'Powder burns faster than lumps.'),
   T_('press', 1, 'Hydraulic press', 5000, 40, ['crush'], ['press'], 'Joseph Bramah’s 1795 press: a little water pressure, an enormous squeeze.'),
@@ -27,6 +30,7 @@ const TECH = [
   T_('dyn', 2, 'Dynamo', 12000, 50, ['pile', 'steam'], ['dynamo', 'sw'], 'Faraday’s trick, scaled up. Any shaft can now make current.'),
   T_('lamp', 2, 'Electric lamp', 15000, 50, ['dyn'], ['lamp'], 'People will pay for every bulb you keep lit.'),
   T_('ac', 3, 'Alternating current', 40000, 60, ['lamp'], ['alt', 'trafo', 'street', 'tesla'], 'Transformers change its voltage, so it can travel to a whole town.'),
+  T_('med', 3, 'Medicine', 60000, 60, ['ac', 'glass'], ['pharma'], 'Aspirin, 1897, was made from coal tar. Hospitals have been waiting for this.'),
   T_('motor', 3, 'Motors and pumps', 40000, 50, ['ac'], ['motor', 'epump', 'drill'], 'Electricity turns things. Drills dig six times faster than miners.'),
   T_('grid', 3, 'High-voltage lines', 60000, 60, ['ac'], ['pylon', 'diesel'], 'Ten times the voltage, a hundredth of the loss.'),
   T_('hydro', 3, 'Hydropower', 12e4, 70, ['ac'], ['hturb', 'balt', 'dam'], 'Your mountain lake is 140 m above the plains. That is a power station.'),
@@ -76,7 +80,7 @@ const DEALS = [
   { id: 'ship', who: 'Atlas Shipping', what: 'Puts your low-orbit internet on every ship', need: '60 satellites in orbit', ok: () => S.leo >= 60, cash: 8e7, day: 4e6 }
 ];
 /* ---------- missions ---------- */
-const near = c => S.comps.find(t => t.s.tn !== undefined && Math.abs(t.x + 6 - c.x) < 22);
+const near = c => { if (big()) { const q = cityAt(c.x, 22); return q && S.comps.find(t => t.s.tn === q.i); } return S.comps.find(t => t.s.tn !== undefined && Math.abs(t.x + 6 - c.x) < 22); };
 const M_ = (n, how, $, find, ok) => ({ n, how, $, find, ok });
 const MISSIONS = [
   M_('Chop five trees', 'Click or tap any tree on the land. Each one pays for a day’s work.', 100, null, () => G.n.chop >= 5),
@@ -132,19 +136,20 @@ function unpackGame(g) {
   if (o.dev) for (const k in d.dev) if (typeof o.dev[k] === typeof d.dev[k]) d.dev[k] = k === 'n' ? o.dev.n.slice(0, 22) : num(o.dev[k], d.dev[k]);
   d.cur = tech(o.cur) ? o.cur : null; d.queue = (Array.isArray(o.queue) ? o.queue : []).filter(tech); d.won = !!o.won; d.mi = clamp(Math.floor(d.mi), 0, MISSIONS.length); d.hq = clamp(Math.floor(d.hq), 0, 5); G = d;
 }
-function newCampaign() {
-  S.mode = 'campaign'; S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.leo = 0; S.heat = S.dry = 1; S.fail = true; S.dayRun = true; S.hour = 8; Object.assign(S.env, { wind: 8, cloud: .15, rain: .5 }); S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; S.rep = {}; G = newG(); LIVE.rate = {}; LIVE.inc = 0; COM.pk = []; endDisaster();
-  TOWNS.forEach(([, x, k], i) => { const c = addComp('town', x, +(ground(x + 6) - 7).toFixed(1)); c.p.k = k; c.s.tn = i; }); if (FOREST()) trees.forEach(t => t.cut = 0); S.dirty = true;
+function classicTowns(ks) { TOWNS.forEach(([, x, k], i) => { const c = addComp('town', x, +(ground(x + 6) - 7).toFixed(1)); c.p.k = ks && ks[i] || k; c.s.tn = i; }); }
+function newCampaign(km = 0, seed = 1) {
+  setWorld(km, seed); S.mode = 'campaign'; S.comps = []; S.links = []; S.map = new Map(); S.nextId = 1; S.leo = 0; S.heat = S.dry = 1; S.fail = true; S.dayRun = true; S.hour = 8; Object.assign(S.env, { wind: 8, cloud: .15, rain: .5 }); S.tot = { co2: 0, gen: 0, used: 0, loss: 0, heat: 0 }; S.rep = {}; G = newG(); LIVE.rate = {}; LIVE.inc = 0; COM.pk = []; endDisaster();
+  if (big()) spawnTowns(); else classicTowns(); CHUNK.clear(); if (typeof trees !== 'undefined') trees.forEach(t => t.cut = 0); S.dirty = true;
 }
 const camp = () => S.mode === 'campaign' && G;
 const locked = c => c.s.tn !== undefined;
-const has = t => PARTS[t].hide ? false : !camp() || START.includes(t) || TECH.some(q => G.done[q.id] && q.un.includes(t));
+const has = t => PARTS[t].hide || (t === 'freight' && !big()) ? false : !camp() || START.includes(t) || TECH.some(q => G.done[q.id] && q.un.includes(t));
 const ageOf = () => { let a = 0; for (const t of TECH) if (G.done[t.id]) a = Math.max(a, t.age); return a; };
 const genMax = () => !camp() ? 5 : TECH.reduce((m, t) => G.done[t.id] && t.fx ? Math.max(m, t.fx.gen) : m, 0);
 const costOf = t => t === 'lab' && camp() ? 150 * 3 ** Math.min(6, cnt2('lab')) : COST[t] || 0;
 const cnt2 = t => S.comps.filter(c => c.t === t).length;
 const refundOf = c => c.t === 'lab' ? 150 * 3 ** Math.min(6, cnt2('lab') - 1) : c.t === 'hq' ? COST.hq : COST[c.t] || 0;
-const linkCost = l => Math.ceil((l.cells || 1) * LCOST[l.k] * (l.k === 'elec' && l.heavy ? 3 : 1));
+const linkCost = l => Math.ceil((big() && l.cells > 60 && l.k !== 'item' && l.k !== 'shaft' ? 60 + (l.cells - 60) * .1 : l.cells || 1) * LCOST[l.k] * (l.k === 'elec' && l.heavy ? 3 : 1));
 const afford = v => !camp() || G.cash >= v;
 const spend = v => { if (camp()) G.cash -= v; };
 function pay(cat, v) { if (!G || !v) return; const a = v > 0 ? v * (1 + .1 * G.hq) : v; G.cash += a; ACC[cat] = (ACC[cat] || 0) + a; }
@@ -184,7 +189,7 @@ function economy(d) {
     if (G.co.p && (c.t === 'works' || c.t === 'dcenter') && s.ok) pay('Electricity', s.P / 1e6 * 24 * d * P$ * .8);
     if (c.t === 'dcenter' && s.ok && s.net && s.net.terms) pay('Hosting', 5e4 * c.p.mw * d);
   }
-  L.labs *= 1 + .2 * G.hq;
+  L.labs *= (1 + .2 * G.hq) * (1 + .1 * Math.min(6, WL.unis || 0));
   if (G.co.p) for (const c of T) if (c.s.P > 0 && c.n) { pay('Electricity', Math.min(c.s.P, c.s.P0) / 1e6 * 24 * d * P$ * (c.s.ok ? 1 : .35)); if (c.s.wet) pay('Water', c.p.k * 1000 * .25 * d); }
   // signals
   const wire = new Set(); for (const c of S.comps) if (c.t === 'telegraph' && c.s.on && c.s.net) { const m = near(c); if (!m) continue; const far = [...reach(c).keys()].some(o => o.t === 'telegraph' && near(o) && near(o) !== m); if (far) wire.add(m.s.tn); }
@@ -193,18 +198,18 @@ function economy(d) {
   L.rad = 0; L.cov = 0; L.by = [0, 0, 0, 0, 0]; L.top = 0; L.subs = 0; L.towns = [];
   const RT = S.comps.filter(c => c.t === 'radio' && c.s.on && !c.s.broken), CT = S.comps.filter(c => c.t === 'cell' && c.s.on && !c.s.broken), tot = T.reduce((s, c) => s + c.p.k * 1000, 0);
   for (const c of T) {
-    const pop = c.p.k * 1000, I = { c, gens: [0, 0, 0, 0, 0], fix: '', sub: 0 }; L.towns.push(I); const tco = G.co.t ? 1 : 0;
+    const pop = c.p.k * 1000, I = { c, gens: [0, 0, 0, 0, 0], part: [1, 1, 1, 1, 1], fix: '', sub: 0 }, xs = coverPts(c), CN = big() ? CT.filter(t => Math.abs(t.x - xs[0]) < 14000 || Math.abs(t.x - xs[xs.length - 1]) < 14000) : CT; L.towns.push(I); const tco = G.co.t ? 1 : 0;
     if (rex.has(c)) { L.tel++; pay('Phone lines', pop * 1.1 * tco * d + 6000 * tco * d); I.fix = 'phone lines'; } if (rdc.has(c)) { pay('Broadband', pop * .35 * 9 * tco * d); I.fix = 'fibre broadband'; }
     const hear1 = t => { const r = { t: 'phone', x: c.x + 5.5, y: ground(c.x + 6) - 2, p: { gen: '5G' } }; return t.t === 'cell' ? null : rxPower(t, { ...r, t: 'rset' }, t.p.mhz); };
     if (RT.some(t => { const q = hear1(t); return q.dbm - noise(.01) - (t.p.mhz < 30 ? 35 : 0) > 3; })) { L.rad++; pay('Radio adverts', (8000 + pop * .5) * tco * d); I.radio = true; }
-    for (let g = 0; g < 5; g++) { const gen = GENS[g], net = CT.filter(t => t.p.gen === gen && (g < 2 ? rex.has(t) || rdc.has(t) : rdc.has(t))); if (!net.length) continue; const all = CT, r = { t: 'phone', x: c.x + 5.5, y: ground(c.x + 6) - 2, p: { gen } }; const b = hearOf(r, net, all); if (b && b.bars) I.gens[g] = b.mbps; }
-    let left = 0; for (let g = 4; g >= 0; g--) { const share = Math.max(0, G.hs[g] - (g < 4 ? G.hs[g + 1] : 0)); if (!share) continue; let u = g; while (u >= 0 && !I.gens[u]) u--; if (u >= 0) { const n = pop * share; I.sub += n; pay('Mobile', n * ARPU[u] * tco * d); } else left += pop * share; }
+    for (let g = 0; g < 5; g++) { const gen = GENS[g], net = CN.filter(t => t.p.gen === gen && (g < 2 ? rex.has(t) || rdc.has(t) : rdc.has(t))); if (!net.length) continue; let hit = 0, top = 0; for (const x of xs) { const b = hearOf({ t: 'phone', x, y: ground(x + .5) - 2, p: { gen } }, net, CN); if (b && b.bars) { hit++; top = Math.max(top, b.mbps); } } if (hit / xs.length > .2) { I.gens[g] = top; I.part[g] = hit / xs.length; } }
+    let left = 0; for (let g = 4; g >= 0; g--) { const share = Math.max(0, G.hs[g] - (g < 4 ? G.hs[g + 1] : 0)); if (!share) continue; let u = g; while (u >= 0 && !I.gens[u]) u--; if (u >= 0) { const n = pop * share * I.part[u]; I.sub += n; pay('Mobile', n * ARPU[u] * tco * d); } else left += pop * share; }
     I.best = I.gens.reduce((m, v, g) => v ? g : m, -1); if (I.best >= 0) { L.cov++; L.by[I.best]++; L.top = Math.max(L.top, ...I.gens); } L.subs += I.sub;
     if (S.leo >= 20 && !S.flare) { const n = pop * (I.best < 0 ? .4 : .08) * Math.min(1, S.leo / 160); pay('Low-orbit internet', n * 9 * tco * d); I.leo = n; }
     // towns grow when they are looked after
-    const cap = [.3, .5, .9, 14, 30, 60, 100, 160][age] * [1, .85, .7, .9][c.s.tn], sv = .12 + (c.s.ok ? .5 : 0) + (c.s.wet ? .15 : 0) + (I.fix || wire.has(c.s.tn) ? .12 : 0) + (I.best >= 0 ? .2 : 0) - Math.max(0, G.tariff - 110) / 150 * (c.s.ok ? 1 : 0);
-    if (c.s.ok) c.s.lit = 1; c.s.sv = clamp(sv); const lim = c.s.lit ? cap : Math.min(cap, .22); // a hamlet stays small until the lights come on
-    c.p.k = clamp(c.p.k * (1 + sv * .9 * d * Math.max(-.6, 1 - c.p.k / lim)), .12, 200);
+    const cap = capOf(c, age) || [.3, .5, .9, 14, 30, 60, 100, 160][age] * [1, .85, .7, .9][c.s.tn], sv = .12 + (c.s.ok ? .5 : 0) + (c.s.wet ? .15 : 0) + (I.fix || wire.has(c.s.tn) ? .12 : 0) + (I.best >= 0 ? .2 : 0) + .25 * (c.s.serve || 0) - Math.max(0, G.tariff - 110) / 150 * (c.s.ok ? 1 : 0);
+    const cut = big() && c.s.lit && !c.s.ok; if (c.s.ok) c.s.lit = 1; c.s.sv = clamp(sv); const lim = c.s.lit ? cap : Math.min(cap, .22); // a hamlet stays small until the lights come on
+    c.p.k = clamp(c.p.k * (1 + (cut ? -.12 : sv) * .9 * d * Math.max(-.6, 1 - c.p.k / lim)), .12, big() ? 5000 : 200);
   }
   if (S.leo >= 20 && !S.flare) pay('Low-orbit internet', S.leo * 3.5e4 * d);
   for (const q of DEALS) if (G.deals[q.id]) pay('Partners', q.day * d); if (G.mega.moon) pay('Moon base', 5e6 * d);
@@ -244,7 +249,7 @@ function disasterTick(dt) {
 }
 function strike() {
   const tall = S.comps.filter(c => ['pylon', 'wturb', 'cell', 'radio', 'windmill', 'wtank', 'rod', 'hq', 'gwell', 'ctower'].includes(c.t) && !c.s.broken); let c = tall[Math.floor(Math.random() * tall.length)];
-  if (!c) { const x = 90 + Math.random() * 100; S.bolt = { x, y: ground(x), t: S.t }; return; }
+  if (!c) { const x = 90 + Math.random() * 100 - OX; S.bolt = { x, y: ground(x), t: S.t }; return; }
   const rod = S.comps.find(o => o.t === 'rod' && Math.abs(o.x - c.x - PARTS[c.t].w / 2) < 16); if (rod) c = rod; S.bolt = { x: c.x + PARTS[c.t].w / 2, y: c.y + .1, t: S.t }; if (typeof SND !== 'undefined') SND.hit('thunder', c.x);
   if (c.t === 'rod') { c.s.hits = (c.s.hits || 0) + 1; return; } if (Math.random() < .55) { if (c.t === 'pylon') { const l = S.links.find(l => (l.a === c.id || l.b === c.id) && !l.burst); if (l) { snapLink(l); say('Lightning brought down a power line.', c); } } else if (c.t !== 'hq' && c.t !== 'ctower') breakPart(c, 'Lightning hit the ' + PARTS[c.t].n.toLowerCase() + '.'); }
 }
