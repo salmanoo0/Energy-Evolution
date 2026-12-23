@@ -11,6 +11,8 @@ A browser game about how people learned to make energy and talk over distance, f
 - **Campaign:** start with $600 and a river. Mill flour, mine coal, move it on conveyor belts, research inventions, and run your own power, telecom and phone companies. There are 35 missions.
 - **Sandbox:** every part is free. Eight eras of history, each with a working example to take apart.
 
+It works on phones and tablets as well as computers. On a phone, open the link and choose "Add to Home Screen" in the browser menu to play it full screen.
+
 ## What is simulated
 
 - **Water:** pressure from height, pipe friction (Darcy–Weisbach), pumps, and suction that fails past about 10 m

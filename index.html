@@ -2,7 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Waterwheel to Wi-Fi</title>
 <meta name="claude:search" content="A physics building game about energy and communication. In the campaign you start with a waterwheel, mine coal, move it on conveyor belts, research inventions, found power and telecom companies, and earn money from towns, from 1G to 5G and low-orbit internet. Sandbox mode has every part free, with history and working examples. Disasters, sound and share links. Factory automation, tycoon, circuit and plumbing simulator.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#23779f"><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Waterwheel">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#171c21);--ink:light-dark(#14202a,#eef2f4);--soft:light-dark(#53616c,#a7b3bc);--line:light-dark(#d5dbdf,#37414a);--well:light-dark(#eff2f3,#222a31);--hot:light-dark(#d42f17,#ff6a50);--ok:light-dark(#1d7f45,#62cf8b)}
@@ -62,7 +63,7 @@ main{position:relative;overflow:hidden;background:#7fb4d4}
 <main id="main"><canvas id="cv" aria-label="The workshop. Drag to move around, scroll to zoom."></canvas>
 <div id="pal"><input id="find" type="search" placeholder="Find a part" aria-label="Find a part"><div id="cats"></div><div id="parts"></div></div>
 <aside id="side"><div id="tabs" role="tablist"><button role="tab" data-t="story">Story</button><button role="tab" data-t="part">Part</button><button role="tab" data-t="co" hidden>Company</button><button role="tab" data-t="report">Report</button><button role="tab" data-t="air">Airwaves</button><button id="shut" aria-label="Close panel">×</button></div><div id="pane"></div></aside>
-<button class="b" id="open">Show panel</button><div id="warn" hidden></div><div id="toast" aria-live="polite"></div><div id="tip"></div></main>
+<button class="b" id="open">Show panel</button><div id="warn" hidden></div><div id="toast" aria-live="polite"></div><div id="act" hidden></div><div id="tip"></div></main>
 
 <style>
 #bar{display:flex;align-items:center;gap:8px 18px;padding:7px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
@@ -80,7 +81,7 @@ textarea{width:100%;height:90px;border:1px solid var(--line);border-radius:7px;b
 kbd{font:600 14px Barlow,sans-serif;background:var(--well);border:1px solid var(--line);border-radius:5px;padding:1px 7px}
 @media(max-width:760px){#hour{width:90px}.live{margin-left:0;gap:14px;width:100%;justify-content:space-between}.live b{font-size:16px}#bar{padding:6px 10px;gap:6px 10px}#bar .set .b{padding:0 9px}}
 </style>
-<footer id="bar"><div class="set" id="speed"></div><div id="clock"></div><input type="range" id="hour" min="0" max="24" step=".05" aria-label="Time of day"><button class="b" id="wx">Weather and rules</button><button class="b" id="snd" aria-pressed="true">Sound on</button>
+<footer id="bar"><nav id="mb" aria-label="Main"><button id="m-build">Build</button><button id="m-info">Story</button><button id="m-speed">1×</button><button id="m-more">More</button></nav><div class="set" id="speed"></div><div id="clock"></div><input type="range" id="hour" min="0" max="24" step=".05" aria-label="Time of day"><button class="b" id="wx">Weather and rules</button><button class="b" id="snd" aria-pressed="true">Sound on</button>
 <div class="live"><div><b id="lg"></b><span>made</span></div><div><b id="lu"></b><span>used</span></div><div><b id="ll"></b><span>lost in wires</span></div><div><b id="lc"></b><span>CO₂</span></div></div></footer>
 <div id="sky" hidden></div><dialog class="big" id="dlg"></dialog>
 
@@ -104,6 +105,24 @@ dialog.wide{max-width:none;width:calc(100% - 28px);height:calc(100% - 28px);max-
 </style>
 <div id="menu" hidden></div>
 <style>
+#mb{display:none}button,input,select,#act{touch-action:manipulation}button,#tabs,#act,#mb,#camp,header{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#parts button{touch-action:pan-x pan-y}
+#act{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:min(520px,calc(100% - 16px));background:var(--bg);border-radius:12px;box-shadow:0 4px 18px #0007;padding:10px 12px;z-index:2;line-height:1.25}#act[hidden]{display:none}
+#act b{font-size:17px}#act p{font-size:14px;color:var(--soft);margin:1px 0 8px}#act .row{gap:6px;flex-wrap:nowrap}#act .b{flex:1 1 auto;padding:0 8px;font-size:15px;min-height:44px}#act.chip{padding:0;background:#14202a;color:#fff;width:auto;max-width:calc(100% - 16px)}#act.chip button{padding:11px 16px;font-weight:600;text-align:left;width:100%}#act.chip small{display:block;font-weight:400;font-size:13px;color:#b9c7cf}
+body.m{height:100dvh;overscroll-behavior:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.m header{flex-wrap:nowrap}.m header h1,.m .acts{display:none}
+.m #eras{order:0;border:0;flex:1}.m #eras button{min-height:46px;min-width:0;padding:4px 12px;border-top-width:4px;white-space:nowrap}
+.m #camp{order:0;border:0;flex:1;flex-wrap:nowrap;gap:10px;padding:4px 8px;min-height:50px}.m #camp>div:nth-child(2){display:none}.m #camp b{font-size:18px}.m #rchip{min-width:0;max-width:none;padding:6px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:42px}.m #fixall{padding:0 8px;font-size:13px;white-space:normal;line-height:1.1;max-width:92px}
+.m #pal{left:0;right:0;top:auto;bottom:0;width:auto;border:0;border-top:1px solid var(--line);z-index:2}.m #pal.shut{display:none}.m #find{display:none}
+.m #cats{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border:0;padding:6px 6px 0;gap:3px}.m #cats button{flex:none;min-height:40px;padding:3px 12px;font-size:15px}
+.m #parts{display:flex;overflow-x:auto;overflow-y:hidden;flex:none;padding:6px;gap:6px}.m #parts button{flex:0 0 88px;min-height:92px}.m #parts canvas{width:50px;height:50px}
+.m #side{left:0;right:0;top:auto;bottom:0;width:auto;height:min(62%,560px);border:0;border-top:3px solid var(--hot);z-index:3}.m #pane{padding:14px 16px 24px;overscroll-behavior:contain}.m #tabs #shut{flex:0 0 48px}
+.m #open{display:none}.m #bar{padding:0;gap:0;flex-wrap:nowrap}.m #bar>*{display:none}.m #bar>#mb{display:grid;grid-template-columns:repeat(4,1fr);width:100%}#mb button{min-height:52px;font-weight:600;font-size:15px;border-top:3px solid transparent;font-variant-numeric:tabular-nums}#mb [aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
+.m #toast{top:10px;bottom:auto;width:calc(100% - 24px)}.m #warn{top:8px;font-size:14px;padding:8px 12px}.m #warn:not([hidden])~#toast{top:112px}.m #sky{inset:auto 0 0 0;width:auto;border-radius:16px 16px 0 0;max-height:80dvh;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom));z-index:9}
+.m dialog.big:not(.wide){padding:20px}.m dialog.wide{width:100%;height:100%;max-width:100%;border-radius:0;padding:14px 12px;margin:0}.m .ages>div{flex-basis:min(78vw,264px)}.m .ages{scroll-snap-type:x proximity}.m .ages>div{scroll-snap-align:start}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:8px}.more .b{min-height:52px;padding:0 6px}
+.m.ml #side{left:auto;top:0;height:100%;width:min(360px,52%);border-top:0;border-left:3px solid var(--hot)}.m.ml #mb button{min-height:42px}.m.ml #eras small{display:none}.m.ml #eras button{min-height:36px}.m.ml #camp{min-height:44px;padding:2px 8px}.m.ml #parts button{min-height:74px;padding:3px}.m.ml #parts canvas{width:38px;height:38px}.m.ml #cats button{min-height:34px}.m.ml #menu{padding-top:14px;gap:10px}.m.ml #menu h2{font-size:34px}.m.ml #modes{grid-template-columns:1fr 1fr}.m.ml #act{padding:7px 10px}.m.ml #act p{margin-bottom:5px}
+</style>
+<style>
 #pane h2{font-size:32px;margin-bottom:4px}#pane h3{font-size:19px;margin:22px 0 8px}.when{color:var(--soft);font-weight:500;margin-bottom:14px}
 #pane p+p{margin-top:11px}.goals{list-style:none;padding:0;margin:0}.goals li{display:grid;grid-template-columns:26px 1fr;gap:9px;padding:7px 0;border-top:1px solid var(--line);line-height:1.35}.goals i{width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);margin-top:0}.goals .done i{background:var(--ok);border-color:var(--ok)}.goals .done i::after{content:"";display:block;width:5px;height:10px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:rotate(42deg);margin:2px auto 0}.goals .done{color:var(--soft)}
 .fx{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;line-height:1.35;margin:0}.fx dt{font-weight:700;white-space:nowrap}.fx dd{margin:0}
@@ -113,5 +132,5 @@ dialog.wide{max-width:none;width:calc(100% - 28px);height:calc(100% - 28px);max-
 .note{color:var(--soft);font-size:15px;line-height:1.4}.pbar{height:12px;border-radius:6px;background:var(--well);overflow:hidden;margin:10px 0 6px}.pbar i{display:block;height:100%;background:var(--hot)}
 .ctl{margin:10px 0 0}.ctl select{height:42px;border:1px solid var(--line);border-radius:7px;background:var(--well);padding:0 10px}.warn{color:var(--hot);font-weight:600;margin:10px 0}
 </style>
-<script src="js/sim.js"></script><script src="js/comms.js"></script><script src="js/parts.js"></script><script src="js/industry.js"></script><script src="js/eras.js"></script><script src="js/game.js"></script><script src="js/draw.js"></script><script src="js/draw2.js"></script><script src="js/sound.js"></script><script src="js/campui.js"></script><script src="js/ui.js"></script>
+<script src="js/sim.js"></script><script src="js/comms.js"></script><script src="js/parts.js"></script><script src="js/industry.js"></script><script src="js/eras.js"></script><script src="js/game.js"></script><script src="js/draw.js"></script><script src="js/draw2.js"></script><script src="js/sound.js"></script><script src="js/campui.js"></script><script src="js/mobile.js"></script><script src="js/ui.js"></script>
 </body></html>

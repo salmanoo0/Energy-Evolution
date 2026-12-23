@@ -16,11 +16,11 @@ $('menu').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b) return; const a = b.dataset.m; SND.init();
   if (a === 'new' && store.get('camp') && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Erase my old company?'; return; }
   if (a === 'sand') { if (S.mode === 'campaign') { const o = store.get('auto'); endDisaster(); if (o && o.c && o.c.length) unpack(o); else { S.mode = 'sandbox'; G = null; loadEra(U.era); } H.a = []; H.i = -1; modeUI(); commit(); frameAll(); } U.tab = 'story'; }
-  if (a === 'new') { newCampaign(); after(); fit([78, -27, 128, -2]); }
+  if (a === 'new') { newCampaign(); after(); fit(isM() ? [83, -20, 109, -1] : [78, -27, 128, -2]); }
   if (a === 'cont') { if (S.mode !== 'campaign') { endDisaster(); unpack(store.get('camp')); } after(); frameAll(); }
   $('menu').hidden = true; pane();
 };
-function after() { try { history.replaceState(null, '', location.pathname); } catch (_) {} select(null); H.a = []; H.i = -1; D24.length = 0; U.tab = 'story'; modeUI(); build(); if (innerWidth > 760) openSide('story'); setSpeed(1); commit(); }
+function after() { try { history.replaceState(null, '', location.pathname); } catch (_) {} select(null); H.a = []; H.i = -1; D24.length = 0; U.tab = 'story'; modeUI(); build(); if (!isM()) openSide('story'); setSpeed(1); commit(); }
 $('home').onclick = () => { store.set(S.mode === 'campaign' ? 'camp' : 'auto', pack()); setTool(null); menu(); };
 
 /* ---------- campaign bar ---------- */
@@ -46,7 +46,7 @@ function drawTech() {
   const d = $('dlg'), top = $('rtop'); if (!top) return; top.textContent = `${usd(G.cash)} to spend. ${LIVE.labs ? 'Your labs work at ' + LIVE.labs.toFixed(1) + '× speed. ' : 'You need a research lab before anything can be invented. '}Pick anything, even far ahead: what it depends on is queued first.`;
   for (const t of TECH) { const done = G.done[t.id], now = G.cur === t.id, q = G.queue.indexOf(t.id), can = canTech(t), h = `<b>${esc(t.n)}<span>${done ? 'Done' : now ? pc(G.pr) : usd(t.cost)}</span></b>${esc(t.txt)}<small>${q >= 0 ? 'Queued, number ' + (q + 1) + '. ' : ''}${t.un.length ? 'Unlocks ' + t.un.map(u => PARTS[u].n.toLowerCase()).join(', ') + '. ' : ''}${t.fx && t.fx.prize && !done ? 'Patent worth ' + usd(t.fx.prize) + '. ' : ''}${!done && !can && t.req.length ? 'Needs ' + t.req.filter(r => !G.done[r]).map(r => tech(r).n).join(' and ') + '.' : ''}</small>`; if (d._t[t.id] !== h) { const b = d.querySelector(`[data-tech="${t.id}"]`); b.innerHTML = h; b.className = 'tech' + (done ? ' done' : now ? ' now' : can || q >= 0 ? ' can' : ' far'); d._t[t.id] = h; } }
 }
-function campDlg(t, D2) { const b = t.closest('[data-tech]'); if (b && camp()) { const id = b.dataset.tech; if (G.queue.includes(id)) G.queue = G.queue.filter(q => q !== id); else want(id); drawTech(); return true; } if ('link' in D2) { const i = $('slink'); navigator.clipboard.writeText(i.value).then(() => t.textContent = 'Copied', () => { i.select(); $('serr').textContent = 'Copying is blocked here. The link is selected, so press Ctrl C.'; }); return true; } return false; }
+function campDlg(t, D2) { if (D2.go) { $('dlg').close(); if (D2.go === 'full') document.documentElement.requestFullscreen().catch(() => {}); else $(D2.go).click(); return true; } const b = t.closest('[data-tech]'); if (b && camp()) { const id = b.dataset.tech; if (G.queue.includes(id)) G.queue = G.queue.filter(q => q !== id); else want(id); drawTech(); return true; } if ('link' in D2) { const i = $('slink'); navigator.clipboard.writeText(i.value).then(() => t.textContent = 'Copied', () => { i.select(); $('serr').textContent = 'Copying is blocked here. The link is selected, so press Ctrl C.'; }); return true; } return false; }
 
 /* ---------- mission and company panels ---------- */
 function missionPane(P) { P.innerHTML = '<div class="mis" id="mis"></div><h3>Your day</h3><div class="bars" id="led"></div><div id="soonm"></div>'; campLive(); }
@@ -81,7 +81,7 @@ function phoneArt() {
 function campClick(b, a, c) {
   if (a === 'launch') { const s = view.sel; if (camp() ? launch(s) : (s.s.on && !(S.t - (s.s.fly || -99) < 9))) { if (!camp()) { s.s.fly = S.t; s.s.due = S.t + 7; } SND.hit('rocket'); } else toast(!s.s.on ? 'The pad needs about 4 MW at 11 kV.' : camp() && !afford(5e6) ? 'A launch costs $5M.' : 'The last rocket is still climbing.'); return true; }
   if (!camp()) return false;
-  if (a === 'find') { const t = b.dataset.p; U.cat = PARTS[t].cat; U.find = $('find').value = ''; filter(); setTool(t); const e = document.querySelector(`#parts [data-t="${t}"]`); e.scrollIntoView({ block: 'center', inline: 'center' }); if (innerWidth <= 640) $('side').classList.add('shut'); toast(PARTS[t].n + ': click where it should go. F flips it, Esc cancels.'); return true; }
+  if (a === 'find') { const t = b.dataset.p; U.cat = PARTS[t].cat; U.find = $('find').value = ''; filter(); setTool(t); const e = document.querySelector(`#parts [data-t="${t}"]`); e.scrollIntoView({ block: 'center', inline: 'center' }); if (isM()) { $('side').classList.add('shut'); $('pal').classList.add('shut'); } else toast(PARTS[t].n + ': click where it should go. F flips it, Esc cancels.'); return true; }
   if (a === 'tech') { research(); return true; } if (a === 'gocomp') { U.tab = 'co'; pane(); return true; }
   if (a === 'found') { const k = b.dataset.k; if (found(k, $('nm-' + k).value)) { SND.hit('mission'); pane(); } else toast('You cannot afford that yet.'); return true; }
   if (a === 'floor') { const v = FLOOR[G.hq] || 5e8; if (!afford(v)) toast('That floor costs ' + usd(v) + '.'); else { spend(v); G.hq++; SND.hit('place'); campLive(); } return true; }

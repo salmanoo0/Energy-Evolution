@@ -79,7 +79,7 @@ const DEALS = [
 const near = c => S.comps.find(t => t.s.tn !== undefined && Math.abs(t.x + 6 - c.x) < 22);
 const M_ = (n, how, $, find, ok) => ({ n, how, $, find, ok });
 const MISSIONS = [
-  M_('Chop five trees', 'Click any tree on the land. Each one pays for a day’s work.', 100, null, () => G.n.chop >= 5),
+  M_('Chop five trees', 'Click or tap any tree on the land. Each one pays for a day’s work.', 100, null, () => G.n.chop >= 5),
   M_('Put a waterwheel in the river', 'The river is at the foot of the mountain. Set the wheel so its lower paddles sit in the water.', 60, 'wheel', () => any('wheel', c => c.w > .3)),
   M_('Grind your first flour', 'Drag from the wheel’s grey hub to the left side of a gearbox, then from its right side to the millstones. Rivertown buys the flour.', 250, 'gear', () => G.n.flour >= 50),
   M_('Invent something', 'Build a research lab, then open Research and choose. Mining is the quickest way to real money.', 400, 'lab', () => Object.keys(G.done).length >= 1),

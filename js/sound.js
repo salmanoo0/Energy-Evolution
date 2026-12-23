@@ -5,7 +5,7 @@ const SND = (() => {
   const noiseSrc = () => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; return s; };
   function voice(k, src, type, f, q) { const fl = ac.createBiquadFilter(), v = ac.createGain(); fl.type = type; fl.frequency.value = f; fl.Q.value = q || .7; v.gain.value = 0; src.connect(fl).connect(v).connect(out); src.start(); V[k] = { src, fl, v }; }
   function init() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; } try { ac = new AudioContext(); } catch (_) { return; }
+    if (ac) { if (ac.state !== 'running') ac.resume(); return; } try { ac = new AudioContext(); } catch (_) { return; }
     const lim = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = on ? vol : 0; out.connect(lim).connect(ac.destination);
     nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const o = (t, f) => { const s = ac.createOscillator(); s.type = t; s.frequency.value = f; return s; };
@@ -23,6 +23,7 @@ const SND = (() => {
   };
   return {
     init, get on() { return on; }, get vol() { return vol; }, get live() { return !!ac; },
+    sleep(b) { if (ac) b ? ac.suspend() : ac.resume(); },
     set(o, v) { on = o; vol = v; if (ac) out.gain.setTargetAtTime(on ? vol : 0, ac.currentTime, .05); },
     hit(k, x) { if (!ac || !on || !HIT[k]) return; const n = nearby(x), t = ac.currentTime; if (n < .03 || t - (last[k] || -9) < .055) return; last[k] = t; HIT[k](n); },
     update(dt) {
