@@ -133,7 +133,7 @@ function worldTick(dt) {
     for (const q of t.d) { const s = SITE[q.k]; if (!q.reach || !s.needs) continue; tot++; q.miss = s.needs.filter(n => n in NEEDN ? !have[n] : !(gs[n] > 0)); q.ok = have.power ? 1 - q.miss.length / s.needs.length : 0; got += q.ok; if (q.k === 'uni' && q.ok > .6) unis++; if (S.mode === 'campaign' && G && G.co.p && q.ok) pay('City services', s.pay * q.ok * [1, 1, 2, 5, 15, 45, 150, 300][ageOf()] * d); }
     c.s.serve = tot ? got / tot : 0;
   }
-  WL.unis = unis;
+  WL.unis = unis; if (S.mode === 'campaign' && G && S.links.some(l => l.nohv) && ageOf() >= 5) S.dirty = true;
 }
 const coverPts = c => { const t = cityOf(c); if (!t) return [c.x + 5.5]; const n = Math.max(1, t.on || 1), o = [], k = Math.min(n, 9); for (let i = 0; i < k; i++) { const q = t.d[Math.floor(i * n / k)]; o.push(t.a + (q.a + q.b) / 2); } return o; };
 const capOf = (c, age) => { const t = cityOf(c); return t ? Math.min(t.pop, [.3, .5, .9, Math.max(14, t.pop * .1), Math.max(30, t.pop * .25), Math.max(60, t.pop * .45), Math.max(100, t.pop * .7), t.pop][age]) : 0; };

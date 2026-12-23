@@ -21,6 +21,14 @@ Pick a size before you start, or press **World** at any time: the original 3 km 
 
 Cities in generated worlds are real size, up to 21 km across and 2 million people, with homes, hospitals, schools, factories, airports and more. They use your electricity, water, data and goods. Freight yards deliver by lorry and ship.
 
+## Real distances
+
+- Phones reach a tower from about 3 km (fast 5G) to 35 km or more (1G and 2G), using the Hata, COST-231 and 3GPP path loss formulas.
+- Towers link to neighbours by microwave dish, up to 50 km and only in line of sight over hills and the curve of the Earth.
+- An ordinary fibre cable works to 80 km. Exchanges, data centres, cities and landing stations carry amplifiers and can be joined over any distance.
+- Shortwave bounces off the sky by day and night at different frequencies. Undersea power lines over 80 km are HVDC.
+- Not real: machines, trees and cities run on a fast clock, sizes are simplified, and one tower stands for the many a real city needs.
+
 ## What is simulated
 
 - **Water:** pressure from height, pipe friction (Darcy–Weisbach), pumps, and suction that fails past about 10 m

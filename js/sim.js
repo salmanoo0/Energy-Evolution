@@ -144,9 +144,11 @@ function build() {
     l.far = l.path.length > 5 ? isFar(l.k, l.path[l.path.length - 1][0] - l.path[0][0], a.t === 'pylon' && b.t === 'pylon') : null;
     if (l.burst) continue;
     if (l.k === 'elec') {
-      // ohms: 16 mm2 copper, heavy bar, or 400 mm2 line counted at 1 km per square
-      const R = l.long && big() ? l.cells * CELL / 1000 * (l.heavy ? .0175 : .07) + 1e-3 : l.long ? l.cells * .07 : l.heavy ? l.cells * CELL * 4e-6 + 2e-6 : l.cells * CELL * 1.1e-3 + 2e-4;
-      l.e = { a: a.n[l.ap], b: b.n[l.bp], g: 1 / R, q: 0 }; l.R = R; l.amp = l.long ? big() && l.heavy ? 3200 : 800 : l.heavy ? 45000 : 110;
+      // AC cannot run far under water: the cable itself soaks up the current, filling and emptying 100 times a second. Past 80 km it is HVDC
+      l.hvdc = l.long && big() && seaLen(l.path[0][0], l.path[l.path.length - 1][0]) > 16000; l.nohv = l.hvdc && S.mode === 'campaign' && G && ageOf() < 5; if (l.nohv) continue;
+      // ohms: 16 mm2 copper, heavy bar, or 400 mm2 line at .07 ohm/km. Converter stations add about 1 ohm
+      const R = l.long ? l.cells * CELL / 1000 * (l.heavy ? .0175 : .07) + 1e-3 + (l.hvdc ? 1 : 0) : l.heavy ? l.cells * CELL * 4e-6 + 2e-6 : l.cells * CELL * 1.1e-3 + 2e-4;
+      l.e = { a: a.n[l.ap], b: b.n[l.bp], g: 1 / R, q: 0 }; l.R = R; l.amp = l.long ? l.heavy ? 3200 : 800 : l.heavy ? 45000 : 110;
       N.edges.elec.push(l.e);
     } else if (FL.includes(l.k)) {
       const L = l.cells * CELL, Ar = Math.PI * l.dia * l.dia / 4, loss = .02 * L / l.dia + 1.5;
@@ -349,11 +351,11 @@ function step(dt) {
 /* ---------- save format ---------- */
 const KEEP = ['lv', 'q', 'st', 'hw', 'T', 'kg', 'fu', 'tn', 'lit', 'inv', 'oq', 'broken', 'boom', 'gs'];
 const keepS = c => { const o = {}; let n = 0; for (const k of KEEP) if (c.s[k] !== undefined && c.s[k] !== false) { o[k] = typeof c.s[k] === 'number' ? +c.s[k].toPrecision(6) : c.s[k]; n++; } return n ? o : 0; };
-const pack = share => ({ v: 2, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
+const pack = share => ({ v: 2, r: 1, w: big() ? [WL.km, WL.seed] : undefined, m: share ? 'sandbox' : S.mode, leo: S.leo, g: !share && S.mode === 'campaign' && typeof packGame === 'function' ? packGame() : undefined, h: +S.hour.toFixed(2), env: S.env, c: S.comps.map(c => [c.id, c.t, c.x + OX, c.y, c.f ? 1 : 0, c.p].concat(share ? big() && c.s.tn !== undefined ? [{ tn: c.s.tn }] : [] : [keepS(c)])), l: S.links.map(l => [l.k, l.a, l.ap, l.b, l.bp, l.dia || 0, l.heavy ? 1 : 0]) });
 function unpack(o, keep) {
   const st = keep ? new Map(S.comps.map(c => [c.id, c])) : new Map();
   S.comps = []; S.links = []; S.map = new Map(); let m = 1; S.nextId = 1e9; setWorld(...okWorld(o.w)); if (!keep && typeof U !== 'undefined') U.v = Array.isArray(o.v) && o.v.length === 3 && o.v.every(Number.isFinite) ? o.v : null;
-  S.mode = o.m === 'campaign' ? 'campaign' : 'sandbox'; S.leo = clamp(+o.leo || 0, 0, 2000);
+  S.mode = o.m === 'campaign' ? 'campaign' : 'sandbox'; S.leo = clamp((+o.leo || 0) * (o.r ? 1 : 4), 0, 5000); // older saves counted satellites in groups of four
   for (const [id, t, x, y, f, p, ks] of (o.c || []).slice(0, 1500)) {
     if (!Object.hasOwn(PARTS, t) || typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y) || !Number.isInteger(id)) continue;
     const c = addComp(t, x - OX, y, null, f); S.map.delete(c.id); c.id = id; S.map.set(id, c); m = Math.max(m, id);

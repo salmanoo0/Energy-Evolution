@@ -77,7 +77,7 @@ const DEALS = [
   { id: 'dro5', who: 'Droidia', what: 'Launches a 5G phone with you', need: '5G reaching a town', ok: () => LIVE.by[4] >= 1, cash: 4e7, day: 1e6, hs: [0, .1, .1, .2, .35] },
   { id: 'pom5', who: 'Pomelo', what: 'Makes 5G standard on every model', need: '5G reaching three towns', ok: () => LIVE.by[4] >= 3, cash: 9e7, day: 2e6, hs: [0, .1, .1, .2, .35] },
   { id: 'glob', who: 'Global Carriers Alliance', what: 'Licenses your 5G patents in 120 countries', need: '5G invented and Titan Telecom signed', ok: () => G.done.g5 && G.deals.titan, cash: 1.5e8, day: 2e7 },
-  { id: 'ship', who: 'Atlas Shipping', what: 'Puts your low-orbit internet on every ship', need: '60 satellites in orbit', ok: () => S.leo >= 60, cash: 8e7, day: 4e6 }
+  { id: 'ship', who: 'Atlas Shipping', what: 'Puts your low-orbit internet on every ship', need: '480 satellites in orbit', ok: () => S.leo >= 480, cash: 8e7, day: 4e6 }
 ];
 /* ---------- missions ---------- */
 const near = c => { if (big()) { const q = cityAt(c.x, 22); return q && S.comps.find(t => t.s.tn === q.i); } return S.comps.find(t => t.s.tn !== undefined && Math.abs(t.x + 6 - c.x) < 22); };
@@ -105,10 +105,10 @@ const MISSIONS = [
   M_('Found your telecom company', 'Company tab again. This one will make you rich.', 25e4, null, () => G.co.t),
   M_('Cable to Palm Island', 'Lay a data cable across the big lake between two telegraph offices or landing stations.', 6e5, 'land', () => S.links.some(l => l.sea && l.live)),
   M_('Connect calls in two towns', 'Cable each powered town to a telephone exchange.', 9e5, 'exch', () => LIVE.tel >= 2),
-  M_('Broadcast to three towns', 'A radio station under 30 MHz reaches over the horizon.', 1.2e6, 'radio', () => LIVE.rad >= 3),
+  M_('Broadcast to three towns', 'Low frequencies follow the ground. For towns across a sea, try 6 MHz after dark or 15 MHz by day.', 1.2e6, 'radio', () => LIVE.rad >= 3),
   M_('Make 60 MW', 'Coal, gas, nuclear or more water. Towns are growing fast now.', 4e6, 'sturb', () => S.rep.gen > 6e7),
   M_('Discover 1G', 'Microchips first, then cell towers. The patent alone pays millions.', 2e6, null, () => G.done.g1),
-  M_('Two towns on your mobile network', 'Each tower needs 230 V and a cable back to an exchange.', 5e6, 'cell', () => LIVE.cov >= 2),
+  M_('Two towns on your mobile network', 'Each tower needs 230 V. Cable one to an exchange, and towers in sight of it, up to 50 km away, join in by themselves.', 5e6, 'cell', () => LIVE.cov >= 2),
   M_('Sign a phone maker', 'People need handsets that speak your language. See Partners in the Company tab.', 6e6, null, () => DEALS.some(d => d.hs && G.deals[d.id])),
   M_('Bring 3G to a town', 'Set a tower to 3G and cable it to a data centre.', 12e6, 'dcenter', () => LIVE.by[2] + LIVE.by[3] + LIVE.by[4] >= 1),
   M_('Sell your own phone', 'Found a device company, design a phone, and feed the factory chips, iron bars and copper wire.', 2e7, 'phonefab', () => (G.sold.phone || 0) >= 1),
@@ -116,7 +116,7 @@ const MISSIONS = [
   M_('5G at 500 Mbit/s', 'High frequencies carry more but fade sooner. Put the tower close to town.', 1e8, 'cell', () => LIVE.top >= 500),
   M_('Clean power', 'Make 50 MW or more with under 50 g of CO₂ for each kWh.', 1e8, 'solar', () => S.rep.gen > 5e7 && S.rep.co2 * 1e6 / Math.max(S.rep.load, 1) < 50),
   M_('Light all four towns', 'Eastbank is past Palm Island, far to the right.', 1.5e8, 'pylon', () => cnt('town', c => c.s.ok) >= 4),
-  M_('Launch your satellites', 'A rocket pad with 4 MW, then press Launch.', 2e8, 'pad', () => S.leo >= 20),
+  M_('Launch your satellites', 'A rocket pad with 4 MW, then press Launch four times. Service starts at 240 satellites.', 2e8, 'pad', () => S.leo >= LEO0),
   M_('Catch the Sun', 'Research Megaprojects and build the swarm.', 0, null, () => G.mega.swarm)
 ];
 
@@ -149,7 +149,7 @@ const genMax = () => !camp() ? 5 : TECH.reduce((m, t) => G.done[t.id] && t.fx ? 
 const costOf = t => t === 'lab' && camp() ? 150 * 3 ** Math.min(6, cnt2('lab')) : COST[t] || 0;
 const cnt2 = t => S.comps.filter(c => c.t === t).length;
 const refundOf = c => c.t === 'lab' ? 150 * 3 ** Math.min(6, cnt2('lab') - 1) : c.t === 'hq' ? COST.hq : COST[c.t] || 0;
-const linkCost = l => Math.ceil((big() && l.cells > 60 && l.k !== 'item' && l.k !== 'shaft' ? 60 + (l.cells - 60) * .1 : l.cells || 1) * LCOST[l.k] * (l.k === 'elec' && l.heavy ? 3 : 1));
+const linkCost = l => Math.ceil((big() && l.cells > 60 && l.k !== 'item' && l.k !== 'shaft' ? 60 + (l.cells - 60) * .1 : l.cells || 1) * LCOST[l.k] * (l.k === 'elec' && l.heavy ? 3 : 1)) + (l.hvdc ? 5e6 : 0);
 const afford = v => !camp() || G.cash >= v;
 const spend = v => { if (camp()) G.cash -= v; };
 function pay(cat, v) { if (!G || !v) return; const a = v > 0 ? v * (1 + .1 * G.hq) : v; G.cash += a; ACC[cat] = (ACC[cat] || 0) + a; }
@@ -205,13 +205,13 @@ function economy(d) {
     for (let g = 0; g < 5; g++) { const gen = GENS[g], net = CN.filter(t => t.p.gen === gen && (g < 2 ? rex.has(t) || rdc.has(t) : rdc.has(t))); if (!net.length) continue; let hit = 0, top = 0; for (const x of xs) { const b = hearOf({ t: 'phone', x, y: ground(x + .5) - 2, p: { gen } }, net, CN); if (b && b.bars) { hit++; top = Math.max(top, b.mbps); } } if (hit / xs.length > .2) { I.gens[g] = top; I.part[g] = hit / xs.length; } }
     let left = 0; for (let g = 4; g >= 0; g--) { const share = Math.max(0, G.hs[g] - (g < 4 ? G.hs[g + 1] : 0)); if (!share) continue; let u = g; while (u >= 0 && !I.gens[u]) u--; if (u >= 0) { const n = pop * share * I.part[u]; I.sub += n; pay('Mobile', n * ARPU[u] * tco * d); } else left += pop * share; }
     I.best = I.gens.reduce((m, v, g) => v ? g : m, -1); if (I.best >= 0) { L.cov++; L.by[I.best]++; L.top = Math.max(L.top, ...I.gens); } L.subs += I.sub;
-    if (S.leo >= 20 && !S.flare) { const n = pop * (I.best < 0 ? .4 : .08) * Math.min(1, S.leo / 160); pay('Low-orbit internet', n * 9 * tco * d); I.leo = n; }
+    if (S.leo >= LEO0 && !S.flare) { const n = pop * (I.best < 0 ? .4 : .08) * Math.min(1, S.leo / LEO1); pay('Low-orbit internet', n * 9 * tco * d); I.leo = n; }
     // towns grow when they are looked after
     const cap = capOf(c, age) || [.3, .5, .9, 14, 30, 60, 100, 160][age] * [1, .85, .7, .9][c.s.tn], sv = .12 + (c.s.ok ? .5 : 0) + (c.s.wet ? .15 : 0) + (I.fix || wire.has(c.s.tn) ? .12 : 0) + (I.best >= 0 ? .2 : 0) + .25 * (c.s.serve || 0) - Math.max(0, G.tariff - 110) / 150 * (c.s.ok ? 1 : 0);
     const cut = big() && c.s.lit && !c.s.ok; if (c.s.ok) c.s.lit = 1; c.s.sv = clamp(sv); const lim = c.s.lit ? cap : Math.min(cap, .22); // a hamlet stays small until the lights come on
     c.p.k = clamp(c.p.k * (1 + (cut ? -.12 : sv) * .9 * d * Math.max(-.6, 1 - c.p.k / lim)), .12, big() ? 5000 : 200);
   }
-  if (S.leo >= 20 && !S.flare) pay('Low-orbit internet', S.leo * 3.5e4 * d);
+  if (S.leo >= LEO0 && !S.flare) pay('Low-orbit internet', S.leo * 9e3 * d);
   for (const q of DEALS) if (G.deals[q.id]) pay('Partners', q.day * d); if (G.mega.moon) pay('Moon base', 5e6 * d);
   const gm = genMax(); for (let g = 0; g < gm; g++) { let t = g < gm - 1 ? .45 : .22; for (const q of DEALS) if (G.deals[q.id] && q.hs) t += q.hs[g]; for (let j = g; j < 5; j++) t += G.made[j] / Math.max(tot, 1) * .5; t = Math.min(1, t); G.hs[g] += (t - G.hs[g]) * Math.min(1, d * 1.2); } for (let g = 3; g >= 0; g--) G.hs[g] = Math.max(G.hs[g], G.hs[g + 1]);
   if (accT >= .6) { let i = 0, o = 0; for (const k of new Set([...Object.keys(L.rate), ...Object.keys(ACC)])) { const r = (ACC[k] || 0) / accT * 24; L.rate[k] = k in L.rate ? lerp(L.rate[k], r, .25) : r; if (Math.abs(L.rate[k]) < .5 && !ACC[k]) delete L.rate[k]; else if (k !== 'Patents') L.rate[k] > 0 ? i += L.rate[k] : o += L.rate[k]; ACC[k] = 0; } L.inc = i; L.out = o; delete L.rate.Patents; accT = 0; }

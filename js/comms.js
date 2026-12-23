@@ -1,27 +1,52 @@
 // Signals: cables with loss, radio with path loss, horizon, noise and interference.
 'use strict';
+const LEO0 = 240, LEO1 = 640; // satellites needed for a first service, and for one with no gaps
 const COM = { nodes: [], radio: [], cable: [], pk: [], acc: 0 };
 const GEN = { '1G': { bw: .03, max: .0024, mimo: 1, col: '200,190,170', when: 'voice only' }, '2G': { bw: .2, max: .24, mimo: 1, col: '255,214,120' }, '3G': { bw: 5, max: 14, mimo: 1, col: '140,225,150' }, '4G': { bw: 20, max: 150, mimo: 1.4, col: '120,200,255' }, '5G': { bw: 100, max: 2000, mimo: 4, col: '255,140,225' } };
 const GENS = Object.keys(GEN), genI = g => GENS.indexOf(g);
 const isData = c => PARTS[c.t].data;
 function buildComms() { COM.nodes = S.comps.filter(isData); COM.acc = 9; }
-const antY = c => c.y + (isData(c).ant || 0), kmOf = (x1, x2) => Math.max(.05, Math.abs(x1 - x2) * (big() ? .005 : 1)); // squares on the original map, true kilometres in big worlds
+const antY = c => c.y + (isData(c).ant || 0), kmOf = (x1, x2) => Math.max(.01, Math.abs(x1 - x2) * CELL / 1000);
 const horizon = (h1, h2) => 4.12 * (Math.sqrt(Math.max(2, h1)) + Math.sqrt(Math.max(2, h2)));
 function hgt(c) { const x = c.x + PARTS[c.t].w / 2, g = Math.min(ground(x), 0); return Math.max(2, (g - antY(c)) * CELL); }
 const altOf = c => Math.max(2, -antY(c) * CELL);
-// received power in dBm between a transmitter and a receiver. range is counted in squares so that mast placement matters
+// How much a signal fades on the way, in dB. Below 30 MHz it can follow the ground or bounce off the upper air.
+// Above that: the Hata and COST-231 formulas engineers plan masts with, plus 10 dB for walls and bodies, and the denser 3GPP city model in towns.
+function fade(f, d, hb, city) {
+  const F = Math.max(150, f), l = Math.log10(F), h = Math.log10(clamp(hb, 20, 200)), D = Math.max(.05, d), free = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(D);
+  const land = (F <= 1500 ? 69.55 + 26.16 * l : 46.3 + 33.9 * l) - 13.82 * h + (44.9 - 6.55 * h) * Math.log10(D) - 2 * Math.log10(F / 28) ** 2 - 5.4 + 10;
+  return Math.max(free, land, city ? 13.54 + 39.08 * Math.log10(D * 1000) + 20 * Math.log10(F / 1000) : 0);
+}
+function shortwave(f, d, wet) {
+  const night = sunH() < .1, base = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(Math.max(.05, d)), gnd = base + .3 * f ** 1.2 * d * (wet ? .35 : 1); if (S.flare) return { L: gnd + 20, why: 'solar storm, no bounce' };
+  const fc = night ? 4 : 8, skip = f > fc ? 600 * Math.sqrt((f / fc) ** 2 - 1) : 0, hops = Math.ceil(d / (f < 3 ? 1200 : 3000)), up = night ? (f < 3 ? 30 : 0) : 300 / (f + .5) ** 1.9; // lowest layer soaks up low frequencies by day
+  const sky = f > fc * 3.5 || d < Math.max(skip, 60) ? 1e3 : base + 15 + hops * (6 + up); if (sky < 1e3 && sky < gnd) return { L: sky, sky: true, why: 'bouncing off the ' + (night ? 'night' : 'day') + ' sky' };
+  return { L: gnd, why: d < 30 ? 'along the ground' : f > fc * 3.5 ? 'too high a frequency to bounce ' + (night ? 'at night' : 'back') : d < skip ? 'in the dead zone, under the bounce' : !night && f < 3 ? 'daylight soaks up the bounce' : 'fading along the ground' };
+}
+const gainOf = t => (isData(t).g || 0) + (t.t === 'cell' && t.p.gen === '5G' && t.p.mhz >= 2300 ? 8 : 0); // 5G on high bands uses many small aerials to aim its beam
 function rxPower(t, r, f) {
-  const d = kmOf(t.x + PARTS[t.t].w / 2, r.x + PARTS[r.t].w / 2), D = isData(t), R = isData(r), hor = horizon(altOf(t), altOf(r));
-  let L = 32.44 + 20 * Math.log10(f) + 20 * Math.log10(d), why = 'clear path';
-  if (f < 30) { if (S.flare) { L += 60; why = 'solar storm'; } else if (d > 40) { const night = sunH() < .1; L += f < 3 ? (night ? 12 : 55) : (night ? 8 : 18); why = night ? 'bouncing off the night sky' : 'daylight soaks up the bounce'; } }
+  const xa = t.x + PARTS[t.t].w / 2, xb = r.x + PARTS[r.t].w / 2, d = kmOf(xa, xb), D = isData(t), R = isData(r), hor = horizon(altOf(t), altOf(r)); let L, why = 'clear path', sky = false;
+  if (f < 30) { const w = shortwave(f, d, seaLen(xa, xb) > Math.abs(xb - xa) * .6); L = w.L; why = w.why; sky = !!w.sky; }
   else {
-    L += big() ? 12 + d * (1 + f / 600) : 12 + Math.max(0, d - 2) * .55; // clutter
-    if (d > hor) { L += Math.min(80, (d / hor - 1) * 70 + 8); why = 'too far from the mast'; }
-    const x0 = t.x + PARTS[t.t].w / 2, x1 = r.x + PARTS[r.t].w / 2, y0 = antY(t), y1 = antY(r); let blk = 0;
-    for (let i = 1; i < 20; i++) { const u = i / 20, over = lerp(y0, y1, u) - ground(lerp(x0, x1, u)); if (over > .3) blk = Math.max(blk, over); }
+    const town = big() && !!cityAt(xb); L = fade(f, d, hgt(t), town); if (town) why = 'through the city';
+    if (d > hor) { L += Math.min(90, (d / hor - 1) * 70 + 8); why = 'below the horizon'; }
+    const y0 = antY(t), y1 = antY(r); let blk = 0;
+    for (let i = 1; i < 24; i++) { const u = i / 24, over = lerp(y0, y1, u) - ground(lerp(xa, xb, u)); if (over > .3) blk = Math.max(blk, over); }
     if (blk) { L += Math.min(40, 10 + blk * 5); why = 'hills in the way'; }
+    if (t.t === 'cell' && t.p.gen === '2G' && d > 35) { L += 99; why = 'past the 35 km timing limit of 2G'; }
   }
-  return { dbm: D.tx(t) + (D.g || 0) + (R.g || 0) - L, d, hor, why };
+  return { dbm: D.tx(t) + gainOf(t) + (R.g || 0) - L, d, hor, why, sky };
+}
+// roughly how far a tower's signal is usable, in km
+function cellRange(t, city) { const G = GEN[t.p.gen], hor = horizon(hgt(t), 2); let d = .05; while (d < 80 && t.p.dbm + gainOf(t) - fade(t.p.mhz, d, hgt(t), city) - (d > hor ? (d / hor - 1) * 70 + 8 : 0) - noise(G.bw) > -4 && !(t.p.gen === '2G' && d > 35)) d *= 1.03; return d; }
+
+/* ---------- how far a cable or a dish can go in one stretch ---------- */
+const OPTIC = 80, DISH = 50; // km. Ordinary optics manage 80 km of fibre. Longer needs line amplifiers, which only big stations have
+const isHaul = c => ['land', 'dcenter', 'exch', 'town'].includes(c.t), isJoin = c => ['joint', 'repeater'].includes(isData(c).name);
+const SEEN = new Map();
+function canSee(a, b) { // microwave dishes need a clear line, over hills and over the curve of the Earth
+  const k = [WL.id, a.id, b.id, a.x + OX, b.x + OX, a.y, b.y].join(); if (SEEN.has(k)) return SEEN.get(k); if (SEEN.size > 3000) SEEN.clear();
+  const xa = a.x + 1.5, xb = b.x + 1.5, d = kmOf(xa, xb), ya = antY(a) + 2, yb = antY(b) + 2; let ok = d <= DISH; for (let i = 1; ok && i < 90; i++) { const u = i / 90, x = lerp(xa, xb, u); if (Math.min(ground(x), waterAt(x) === null ? 1e9 : waterAt(x)) - d * u * d * (1 - u) / 17 / CELL < lerp(ya, yb, u) + .3) ok = false; } SEEN.set(k, ok); return ok;
 }
 const mw = d => 10 ** (d / 10), dbm = m => 10 * Math.log10(Math.max(m, 1e-30));
 const noise = bw => -174 + 10 * Math.log10(bw * 1e6) + 7;
@@ -34,14 +59,17 @@ function commsTick(dt) {
     const a = byId(l.a), b = byId(l.b), old = PARTS[a.t].data.old || PARTS[b.t].data.old, mx = (l.path[0][0] + l.path[l.path.length - 1][0]) / 2;
     const sea = big() ? l.long && seaLen(l.path[0][0], l.path[l.path.length - 1][0]) > 60 : l.long && (waterAt(mx) === 0 || waterAt(l.path[l.path.length >> 1][0]) === 0); l.km = l.cells * CELL / 1000; l.sea = sea; l.old = !!old;
     if (old) { l.db = 0; l.ok = true; l.mbps = 5e-5 * Math.min(1, (200 / Math.max(l.km, 1)) ** 2); l.wpm = Math.min(40, 25 * Math.min(1, (300 / Math.max(l.km, 1)) ** 2) + 1); } // Kelvin's law of squares
-    else { l.db = .2 * l.km + 1; l.rep = big() ? Math.floor(l.km / 80) : 0; if (l.rep) l.db = .2 * 80 + 1; l.ok = l.db <= 26; /* long cables carry an amplifier every 80 km */ l.mbps = 2e7; }
-    l.live = l.ok && up(a) && up(b); if (l.live) { const o = { l, ms: l.km / 204, mbps: l.mbps }; adj.get(a).push([b, o]); adj.get(b).push([a, o]); }
+    else { const J = isJoin(a) || isJoin(b), H = (isHaul(a) || isJoin(a)) && (isHaul(b) || isJoin(b)); l.db = .2 * l.km + 1; l.rep = H ? Math.floor(l.km / OPTIC) : 0; if (l.rep) l.db = .2 * OPTIC + 1; l.ok = l.km <= OPTIC || H; l.short = !l.ok; /* long cables between big stations carry an amplifier every 80 km */ l.mbps = 2e7; }
+    l.live = l.ok && up(a) && up(b); if (l.live) { const o = { l, km: l.km, ms: l.km / 204, mbps: l.mbps }; adj.get(a).push([b, o]); adj.get(b).push([a, o]); }
   }
   const T = COM.T = N.filter(c => isData(c).tx && up(c));
-  for (const r of N) if (isData(r).rx) { const x = r.s.rx = hear(r, T); if (x && x.bars) { COM.radio.push({ a: x.t, b: r, q: clamp(x.sinr / 30, .1, 1), gen: x.gen }); const o = { r: true, ms: x.gen ? { '1G': 300, '2G': 250, '3G': 60, '4G': 25, '5G': 5 }[x.gen] : 8, mbps: x.mbps }; adj.get(x.t).push([r, o]); if (r.t === 'phone') adj.get(r).push([x.t, o]); } }
+  for (const r of N) if (isData(r).rx) { const x = r.s.rx = hear(r, T); if (x && x.bars) { COM.radio.push({ a: x.t, b: r, q: clamp(x.sinr / 30, .1, 1), gen: x.gen, sky: x.sky }); const o = { r: true, ms: x.gen ? { '1G': 300, '2G': 250, '3G': 60, '4G': 25, '5G': 5 }[x.gen] : 8, mbps: x.mbps }; adj.get(x.t).push([r, o]); if (r.t === 'phone') adj.get(r).push([x.t, o]); } }
+  // towers pass calls to their nearest neighbours by microwave dish, if they can see each other
+  COM.mw = []; const M = T.filter(c => c.t === 'cell').sort((a, b) => a.x - b.x), had = new Set();
+  for (const a of M) { let n = 0; for (const b of M.filter(b => b !== a && kmOf(a.x, b.x) <= DISH).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x)).slice(0, 6)) { if (n >= 2) break; if (!canSee(a, b)) continue; n++; const k = Math.min(a.id, b.id) + '.' + Math.max(a.id, b.id); if (had.has(k)) continue; had.add(k); const d = kmOf(a.x, b.x), o = { mw: true, ms: .1 + d / 300, mbps: d < 15 ? 2000 : d < 30 ? 1000 : 400 }; adj.get(a).push([b, o]); adj.get(b).push([a, o]); COM.mw.push({ a, b, d }); } }
   // low-orbit dishes meet in the constellation overhead
-  const leo = S.leo >= 20 ? N.filter(c => isData(c).leo && up(c)) : []; COM.leos = leo;
-  for (let i = 0; i < leo.length; i++) for (let j = i + 1; j < leo.length; j++) { const o = { sat: true, leo: true, ms: 25, mbps: 220 }; adj.get(leo[i]).push([leo[j], o]); adj.get(leo[j]).push([leo[i], o]); }
+  const leo = S.leo >= LEO0 ? N.filter(c => isData(c).leo && up(c)) : []; COM.leos = leo;
+  for (let i = 0; i < leo.length; i++) for (let j = i + 1; j < leo.length; j++) { const o = { sat: true, leo: true, ms: 12 + kmOf(leo[i].x, leo[j].x) / 300, mbps: 220 }; adj.get(leo[i]).push([leo[j], o]); adj.get(leo[j]).push([leo[i], o]); }
   const sats = N.filter(c => isData(c).sat && up(c)); COM.sats = sats;
   for (let i = 0; i < sats.length; i++) for (let j = i + 1; j < sats.length; j++) { const o = { sat: true, ms: 240, mbps: 150 }; adj.get(sats[i]).push([sats[j], o]); adj.get(sats[j]).push([sats[i], o]); }
   COM.adj = adj;
@@ -62,8 +90,8 @@ function hear(r, T) {
   return best;
 }
 function reach(c) { // Dijkstra on delay
-  const D = new Map([[c, { ms: 0, mbps: 1e9, via: null }]]), q = [c], fin = new Set();
-  while (q.length) { q.sort((a, b) => D.get(a).ms - D.get(b).ms); const a = q.shift(); if (fin.has(a)) continue; fin.add(a); const da = D.get(a); for (const [b, o] of COM.adj.get(a) || []) { const ms = da.ms + o.ms + .1; if (!D.has(b) || ms < D.get(b).ms) { D.set(b, { ms, mbps: Math.min(da.mbps, o.mbps), via: [a, o] }); q.push(b); } } }
+  const D = new Map([[c, { ms: 0, mbps: 1e9, via: null, raw: 0 }]]), q = [c], fin = new Set();
+  while (q.length) { q.sort((a, b) => D.get(a).ms - D.get(b).ms); const a = q.shift(); if (fin.has(a)) continue; fin.add(a); const da = D.get(a); for (const [b, o] of COM.adj.get(a) || []) { const J = isJoin(a), raw = (J ? da.raw : 0) + (o.km || 0), h = J ? da.h : isHaul(a); if (o.l && !o.l.old && raw > OPTIC && !(h && (isHaul(b) || isJoin(b)))) continue; const ms = da.ms + o.ms + .1; if (!D.has(b) || ms < D.get(b).ms) { D.set(b, { ms, mbps: Math.min(da.mbps, o.mbps), via: [a, o], raw, h }); q.push(b); } } }
   return D;
 }
 const mid = c => [c.x + PARTS[c.t].w / 2, c.y + (isData(c).ant !== undefined ? isData(c).ant + .3 : PARTS[c.t].h / 2)];
@@ -80,7 +108,8 @@ function sendFrom(c, done) { // animate a message to the farthest place it can r
 const rate = m => m >= 1e6 ? (m / 1e6).toFixed(0) + ' Tbit/s' : m >= 1000 ? (m / 1000).toFixed(1) + ' Gbit/s' : m >= 1 ? m.toFixed(m > 20 ? 0 : 1) + ' Mbit/s' : m >= .001 ? (m * 1000).toFixed(0) + ' kbit/s' : (m * 1e6).toFixed(0) + ' bit/s';
 function commRd(c) {
   const r = [], x = c.s.rx, n = c.s.net, d = isData(c);
-  if (d.rx) { if (!x) r.push(['Signal', c.t === 'phone' ? 'no tower on the air' : 'nothing on ' + c.p.mhz + ' MHz']); else r.push(...(x.gen ? [['Network', x.gen]] : []), ['Signal', x.dbm.toFixed(0) + ' dBm, ' + (x.bars ? x.bars + ' of 5 bars' : 'lost')], ['Path', x.why], ['Distance', big() ? kmText(x.d * 200) : (x.d * CELL).toFixed(0) + ' m'], ['Signal over noise', x.sinr.toFixed(0) + ' dB'], ['Speed', x.bars ? rate(x.mbps) : 'none']); if (x && x.jam) r.push(['Interference', x.jam.toFixed(0) + ' dBm from another mast']); }
+  if (c.t === 'cell') { const k = v => v < 3 ? v.toFixed(1) : v.toFixed(0), m = (COM.mw || []).filter(q => q.a === c || q.b === c); r.push(['Reaches phones up to', k(cellRange(c, false)) + ' km away in the open, ' + k(cellRange(c, true)) + ' km in a city'], ['Dish links', m.length ? m.map(q => q.d < 1 ? (q.d * 1000).toFixed(0) + ' m' : q.d.toFixed(0) + ' km').join(', ') : 'no other tower in sight within 50 km'], ['Network', !c.s.on ? 'off' : n && n.dc ? 'connected, ' + msText(n.dc.ms) + ' to a data centre' : 'cut off. It needs a cable to a data centre, or a tower in sight that has one']); }
+  if (d.rx) { if (!x) r.push(['Signal', c.t === 'phone' ? 'no tower on the air' : 'nothing on ' + c.p.mhz + ' MHz']); else r.push(...(x.gen ? [['Network', x.gen]] : []), ['Signal', x.dbm.toFixed(0) + ' dBm, ' + (x.bars ? x.bars + ' of 5 bars' : 'lost')], ['Path', x.why], ['Distance', kmText(x.d * 200)], ['Signal over noise', x.sinr.toFixed(0) + ' dB'], ['Speed', x.bars ? rate(x.mbps) : 'none']); if (x && x.jam) r.push(['Interference', x.jam.toFixed(0) + ' dBm from another mast']); }
   if (n && d.term) r.push(['Can reach', n.terms ? n.terms + (n.terms > 1 ? ' places' : ' place') : 'nobody yet']);
   if (n && d.term && !d.net) { if (n.dc) r.push(['Internet', 'online, ' + (n.dc.ms * 2).toFixed(0) + ' ms round trip']); else if (!d.old && c.t !== 'rset') r.push(['Internet', 'no data centre in reach']); }
   return r;
