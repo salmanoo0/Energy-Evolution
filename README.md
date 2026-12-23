@@ -1,1 +1,31 @@
-# Energy-Evolution
+# Waterwheel to Wi-Fi
+
+A browser game about how people learned to make energy and talk over distance, from water mills to 5G and internet satellites.
+
+**Play it: https://salmanoo0.github.io/Energy-Evolution/**
+
+![A coal mine feeding a boiler, crusher and press by conveyor belt](screenshot.jpg)
+
+## Two modes
+
+- **Campaign:** start with $600 and a river. Mill flour, mine coal, move it on conveyor belts, research inventions, and run your own power, telecom and phone companies. There are 35 missions.
+- **Sandbox:** every part is free. Eight eras of history, each with a working example to take apart.
+
+## What is simulated
+
+- **Water:** pressure from height, pipe friction (Darcy–Weisbach), pumps, and suction that fails past about 10 m
+- **Steam:** boiling point against pressure, turbines, condenser vacuum
+- **Electricity:** every voltage and current in a network solved together, wire losses, transformers, and a grid frequency that sags under load
+- **Radio:** signal loss, hills, noise, interference, and Shannon's limit on speed
+
+Some things are simplified so the game stays playable. The Help button in the game lists them.
+
+## Run it yourself
+
+There is nothing to install or build. Download the files and serve the folder, for example with `python3 -m http.server`, then open `http://localhost:8000`.
+
+It is plain JavaScript drawn on a canvas, with no libraries. The physics is in `js/sim.js` and `js/parts.js`, and the campaign is in `js/game.js`.
+
+## Credits
+
+Idea and design direction by [salmanoo0](https://github.com/salmanoo0). Code written with Claude.
